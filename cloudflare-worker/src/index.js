@@ -400,7 +400,87 @@ export default {
                 }
             );
         }
-    
+
+        // Julkinen reitti: haetaan varatut kojupaikat ilman myyjien henkilötietoja.
+        if (url.pathname === "/reservation/public-list" && request.method === "GET") {
+
+            // Haetaan parhaillaan julkaistu suunnitelma.
+            const publishedPlan = await env.PLANS.get("active-plan.json");
+
+            if (!publishedPlan) {
+                return Response.json(
+                    { error: "Julkaistua suunnitelmaa ei löytynyt." },
+                    { status: 404, headers: corsHeaders }
+                );
+            }
+
+            let plan;
+
+            try {
+                plan = JSON.parse(publishedPlan);
+            } catch {
+                return Response.json(
+                    { error: "Julkaistun suunnitelman tietoja ei voitu lukea." },
+                    { status: 500, headers: corsHeaders }
+                );
+            }
+
+            if (!plan.id) {
+                return Response.json(
+                    { error: "Suunnitelman tunniste puuttuu." },
+                    { status: 400, headers: corsHeaders }
+                );
+            }
+
+            // Haetaan aktiivinen tapahtuma.
+            const event = await env.DB.prepare(`
+                SELECT id
+                FROM events
+                WHERE plan_id = ? AND enabled = 1
+            `).bind(plan.id).first();
+
+            if (!event) {
+                return Response.json(
+                    {
+                        success: true,
+                        reservations: []
+                    },
+                    {
+                        headers: {
+                            ...corsHeaders,
+                            "Cache-Control": "no-store"
+                        }
+                    }
+                );
+            }
+
+            // Palautetaan vain julkiset varaustiedot.
+            const result = await env.DB.prepare(`
+                SELECT
+                    stall_id,
+                    stall_number,
+                    stall_name,
+                    status
+                FROM reservations
+                WHERE event_id = ?
+                AND status IN ('reserved', 'paid')
+                ORDER BY stall_number
+            `).bind(event.id).all();
+
+            return Response.json(
+                {
+                    success: true,
+                    reservations: result.results || []
+                },
+                {
+                    headers: {
+                        ...corsHeaders,
+                        "Cache-Control": "no-store"
+                    }
+                }
+            );
+        }
+
         // Varauskoodin tarkistaminen.
         if (url.pathname === "/reservation/access" && request.method === "POST") {
             let data;

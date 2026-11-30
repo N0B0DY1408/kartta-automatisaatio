@@ -739,3 +739,183 @@ body.inverted {
     margin: 5px 0 12px 0;
     padding: 6px;
 }
+
+
+/* =================================
+   UUSI YLÄPALKIN ULKOASU
+================================= */
+
+:root {
+    --primary: #285342;
+    --primary-hover: #1e4033;
+    --primary-light: #e8f0eb;
+    --page-background: #f3f6f4;
+    --surface: #ffffff;
+    --text-main: #26352e;
+    --text-muted: #64746b;
+    --border: #dce5df;
+}
+
+body {
+    font-family: "Segoe UI", Arial, sans-serif;
+    background-color: var(--page-background);
+    color: var(--text-main);
+}
+
+/* Yläosan otsake */
+
+header {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    padding: 18px 24px;
+    background-color: var(--primary);
+    color: white;
+}
+
+header h1 {
+    font-size: 25px;
+    font-weight: 650;
+    margin: 0;
+}
+
+#avaaOhjeet {
+    padding: 9px 15px;
+    border: 1px solid rgba(255,255,255,0.35);
+    border-radius: 7px;
+    background-color: rgba(255,255,255,0.12);
+    color: white;
+    cursor: pointer;
+}
+
+#avaaOhjeet:hover {
+    background-color: rgba(255,255,255,0.22);
+}
+
+/* Päävalikko */
+
+nav {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 9px;
+    padding: 14px 20px;
+    background-color: var(--surface);
+    border-bottom: 1px solid var(--border);
+    box-shadow: 0 2px 5px rgba(0,0,0,0.04);
+}
+
+/* Yläpalkin painikkeet ja valintakenttä */
+
+nav button,
+nav select {
+    min-height: 38px;
+    padding: 8px 13px;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    background-color: #f8faf9;
+    color: var(--text-main);
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background-color 0.15s, border-color 0.15s;
+}
+
+nav button:hover,
+nav select:hover {
+    background-color: var(--primary-light);
+    border-color: #a9c1b2;
+}
+
+/* Tärkeimmät toiminnot */
+
+#uusiSuunnitelma,
+#julkaiseKartta {
+    background-color: var(--primary);
+    border-color: var(--primary);
+    color: white;
+}
+
+#uusiSuunnitelma:hover,
+#julkaiseKartta:hover {
+    background-color: var(--primary-hover);
+    border-color: var(--primary-hover);
+}
+
+/* Julkaistun suunnitelman avaaminen */
+
+#julkaistunSuunnitelmanAvaus {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 7px 10px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background-color: #f8faf9;
+}
+
+#julkaistunSuunnitelmanAvaus label {
+    font-size: 13px;
+    font-weight: 600;
+}
+
+#julkaistunSuunnitelmanAvaus input {
+    width: 145px;
+    min-height: 32px;
+    padding: 6px 8px;
+    border: 1px solid var(--border);
+    border-radius: 5px;
+}
+
+/* Karttanäkymän valinta */
+
+#nakymaTeksti {
+    padding: 5px;
+    margin: 0;
+    color: var(--text-main);
+    font-size: 14px;
+}
+
+#switch {
+    margin: 0 8px;
+}
+
+/* Tallennuksen tila */
+
+#saveStatus {
+    font-size: 14px;
+    font-weight: 650;
+    padding: 8px 12px;
+    border-radius: 7px;
+    background-color: var(--primary-light);
+    color: var(--primary);
+}
+
+#saveStatus.saving {
+    background-color: #fff4dc;
+    color: #94620b;
+}
+
+#saveStatus.error {
+    background-color: #fce8e8;
+    color: #a52b2b;
+}
+
+/* Pienemmät näytöt */
+
+@media (max-width: 800px) {
+    header {
+        flex-wrap: wrap;
+        padding: 14px;
+    }
+
+    nav {
+        padding: 10px;
+        gap: 7px;
+    }
+
+    #saveStatus {
+        margin-left: 0;
+    }
+}

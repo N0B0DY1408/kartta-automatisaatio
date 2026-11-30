@@ -98,10 +98,14 @@ julkaiseKarttaNappi.addEventListener("click", async function () {
 
     try {
 
-        // Pyydetään käyttäjältä julkaisukoodi
-        const publishCode = await requestPublishCode();
+        // Haetaan julkaisukoodi yläpalkin kentästä.
+        const publishCodeInput =
+            document.getElementById("julkaisuKoodiInput");
 
-        if (publishCode === null) {
+        const publishCode = publishCodeInput.value.trim();
+
+        if (!publishCode) {
+            alert("Anna julkaisukoodi ennen kartan julkaisemista.");
             return;
         }
 
@@ -109,9 +113,6 @@ julkaiseKarttaNappi.addEventListener("click", async function () {
 
         if (reservationSettings === null) return;
 
-        if (!publishCode.trim()) {
-            throw new Error("Julkaisukoodi ei voi olla tyhjä.");
-        }
 
         julkaiseKarttaNappi.disabled = true;
         julkaiseKarttaNappi.textContent = "Julkaistaan...";

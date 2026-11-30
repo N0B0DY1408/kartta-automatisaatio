@@ -8,6 +8,8 @@ let refreshInterval = null;
 
 let selectedStallId = null;
 
+let reservations = [];
+
 async function loadPlan() {
 
     try {
@@ -30,6 +32,24 @@ async function loadPlan() {
 
         const plan = await response.json();
 
+        // Haetaan julkiset varaustiedot.
+        const reservationResponse = await fetch(
+            "https://kartta-julkaisupalvelu.tuikkamatias.workers.dev/reservation/public-list",
+            {
+                cache: "no-store"
+            }
+        );
+
+        if (!reservationResponse.ok) {
+            throw new Error("Varaustietojen hakeminen epäonnistui.");
+        }
+
+        const reservationData = await reservationResponse.json();
+
+        reservations = reservationData.reservations || [];
+
+        console.log("Julkiset varaukset:", reservations);
+
         console.log("Ladattu suunnitelma:", plan);
 
         if (!plan || typeof plan !== "object") {
@@ -49,7 +69,10 @@ async function loadPlan() {
         }
 
         // Tarkistetaan, onko suunnitelma muuttunut.
-        const currentPlanJson = JSON.stringify(plan);
+        const currentPlanJson = JSON.stringify({
+            plan: plan,
+            reservations: reservations
+        });
 
         if (currentPlanJson === lastPlanJson) {
             console.log("Suunnitelma ei ole muuttunut.");
@@ -67,8 +90,28 @@ async function loadPlan() {
         // Päivitetään sivun sisältö.
         document.getElementById("eventName").textContent = plan.name;
 
-        createMap(plan);
-        createStallList(plan.kojupaikat);
+        // Yhdistetään kojupaikat ja niiden julkiset varaustiedot.
+        const varatutKojut = plan.kojupaikat.map(function (paikka) {
+
+            const varaus = reservations.find(function (item) {
+                return item.stall_id === paikka.id;
+            });
+
+            return {
+                ...paikka,
+                varaus: varaus || null
+            };
+
+        }).filter(function (paikka) {
+
+            return paikka.varaus &&
+                ["reserved", "paid"].includes(paikka.varaus.status);
+
+        });
+
+        // Näytetään vain varatut kojut.
+        createMap(plan, varatutKojut);
+        createStallList(varatutKojut);
         createParkingAreas(plan.parkit || []);
 
         console.log("Kartta päivitettiin uudella suunnitelmalla.");
@@ -85,7 +128,7 @@ async function loadPlan() {
 
 
 
-function createMap(plan) {
+function createMap(plan, kojupaikat) {
 
     // Poistetaan mahdollinen aikaisempi Leaflet-kartta.
     if (map) {
@@ -112,7 +155,7 @@ function createMap(plan) {
         attribution: '&copy; OpenStreetMap'
     }).addTo(map);
 
-    plan.kojupaikat.forEach(function (paikka) {
+    kojupaikat.forEach(function (paikka) {
 
         const coordinates = paikka.coordinates.map(function (corner) {
             return [
@@ -127,7 +170,10 @@ function createMap(plan) {
         const popupTitle = document.createElement("strong");
         popupTitle.textContent = `Kojupaikka #${paikka.number}`;
 
-        popupContent.append(popupTitle);
+        const stallName = document.createElement("p");
+        stallName.textContent = paikka.varaus.stall_name || "Nimetön koju";
+
+        popupContent.append(popupTitle, stallName);
 
         const stall = L.polygon(coordinates, {
             color: "#3388ff",
@@ -169,7 +215,11 @@ function createStallList(kojupaikat) {
         const title = document.createElement("h3");
         title.textContent = `Kojupaikka #${paikka.number}`;
 
-        kojuDiv.append(title);
+        const name = document.createElement("p");
+        name.textContent = "Kojun nimi: " +
+            (paikka.varaus.stall_name || "Nimetön koju");
+
+        kojuDiv.append(title, name);
 
         // Tallennetaan HTML-elementti kojun numerolla
         stallElements.set(paikka.id, kojuDiv);
@@ -316,23 +366,23 @@ refreshInterval = setInterval(function () {
 }, 30000);
 
 
+
 const searchInput = document.getElementById("haku");
 
 searchInput.addEventListener("input", function () {
 
     const searchValue = this.value.toLowerCase().trim();
-    const joo = document.querySelectorAll(".koju");
 
-    joo.forEach(joo => {
-        const number = joo.querySelector("p").textContent.toLowerCase();
-        const title = joo.querySelector("h3").textContent.toLowerCase();
+    stallElements.forEach(function (element) {
 
-        const searchText = number + " " + title;
+        const searchText = element.textContent.toLowerCase();
 
         if (searchText.includes(searchValue)) {
-            joo.style.display = "";
+            element.style.display = "";
         } else {
-            joo.style.display = "none";
+            element.style.display = "none";
         }
+
     });
+
 });
