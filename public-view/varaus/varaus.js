@@ -77,11 +77,23 @@ accessButton.addEventListener("click", async function () {
         }
 
         // Varauskoodi hyväksyttiin.
+
+        console.log("Ennen näkymän vaihtoa:", document.getElementById("map"));
+
         accessSection.hidden = true;
         reservationSection.hidden = false;
 
-        // Ladataan varauskartta.
-        await loadReservationPlan();
+        console.log("Näkymän vaihdon jälkeen:", document.getElementById("map"));
+
+        // Odotetaan, että selain päivittää näkymän.
+        requestAnimationFrame(async function () {
+            await loadReservationPlan();
+        });
+
+        // Odotetaan, että selain päivittää näkymän.
+        requestAnimationFrame(async function () {
+            await loadReservationPlan();
+        });
 
     } catch (error) {
 
@@ -102,45 +114,94 @@ accessButton.addEventListener("click", async function () {
 // VARAUSLOMAKKEEN TESTIVAIHE
 // =================================
 
-reservationForm.addEventListener("submit", function (event) {
+
+
+
+reservationForm.addEventListener("submit", async function (event) {
 
     event.preventDefault();
 
-        // Tarkistetaan, että käyttäjä on valinnut kojupaikan.
-        if (selectedStallId === null) {
-            alert("Valitse ensin kojupaikka kartalta.");
-            return;
+    if (selectedStallId === null) {
+        alert("Valitse ensin kojupaikka kartalta.");
+        return;
+    }
+
+    const sellerName = document.getElementById("sellerName").value.trim();
+    const sellerEmail = document.getElementById("sellerEmail").value.trim();
+    const sellerPhone = document.getElementById("sellerPhone").value.trim();
+
+    const accessCode = document.getElementById(
+        "reservationAccessCode"
+    ).value.trim();
+
+    const planResponse = await fetch(
+        `${workerUrl}/plan`,
+        { cache: "no-store" }
+    );
+
+    if (!planResponse.ok) {
+        alert("Julkaistua suunnitelmaa ei löytynyt.");
+        return;
+    }
+
+    const plan = await planResponse.json();
+
+    const submitButton = reservationForm.querySelector(
+        'button[type="submit"]'
+    );
+
+    submitButton.disabled = true;
+    submitButton.textContent = "Tallennetaan...";
+
+    try {
+
+        const response = await fetch(
+            `${workerUrl}/reservation/create`,
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    planId: plan.id,
+                    code: accessCode,
+                    stallId: selectedStallId,
+                    stallNumber: selectedStallNumber,
+                    sellerName: sellerName,
+                    sellerEmail: sellerEmail,
+                    sellerPhone: sellerPhone
+                })
+            }
+        );
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            throw new Error(
+                result.error || "Varauksen tallentaminen epäonnistui."
+            );
         }
 
-        // Kootaan valitun kojupaikan tiedot.
-        const reservationData = {
-            stallId: selectedStallId,
-            stallNumber: selectedStallNumber
-        };
+        reservationSection.hidden = true;
+        confirmationSection.hidden = false;
 
-        console.log("Varauspyynnön kojupaikka:", reservationData);
+        document.getElementById("confirmationMessage").textContent =
+            "Varauspyyntösi on vastaanotettu onnistuneesti. " +
+            "Varaustunnus: " + result.reservationId;
 
-    // Piilotetaan varausnäkymä
-    reservationSection.hidden = true;
+    } catch (error) {
 
-    // Näytetään vahvistusnäkymä
-    confirmationSection.hidden = false;
+        console.error("Varauksen tallentaminen epäonnistui:", error);
+        alert(error.message);
 
-    // Näytetään vahvistusviesti
-    document.getElementById("confirmationMessage").textContent =
-        "Varauspyyntösi on vastaanotettu. " +
-        "Varsinainen varauksen tallennus lisätään myöhemmin.";
+    } finally {
+
+        submitButton.disabled = false;
+        submitButton.textContent = "Lähetä varauspyyntö";
+
+    }
 
 });
-
-// =================================
-// KARTAN JA KOJUPAIKKOJEN TIEDOT
-// =================================
-
-let map = null;
-let stalls = new Map();
-let stallElements = new Map();
-let selectedStallId = null;
 
 
 // =================================
@@ -195,6 +256,9 @@ function createReservationMap(plan) {
     }
 
     const mapContainer = document.getElementById("map");
+
+    console.log("Karttaelementti ennen Leaflet-alustusta:", mapContainer);
+    console.log("Varausosion sisältö:", reservationSection.innerHTML);
 
     const center = [
         plan.map.center.lat,

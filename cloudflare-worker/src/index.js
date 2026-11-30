@@ -34,7 +34,7 @@ async function hashClientIp(ip) {
 
 // Hajauttaa varauskoodin satunnaisella suolalla.
 async function hashReservationCode(code) {
-    const iterations = 210000;
+    const iterations = 100000;
     const salt = crypto.getRandomValues(new Uint8Array(16));
 
     const key = await crypto.subtle.importKey(
@@ -305,6 +305,7 @@ export default {
         }
 
                 // Varauskoodin tarkistaminen.
+                // Varauskoodin tarkistaminen.
         if (url.pathname === "/reservation/access" && request.method === "POST") {
             let data;
 
@@ -337,8 +338,13 @@ export default {
             `).bind(planId).first();
 
             if (!event) {
+                return Response.json(
+                    { error: "Varausmahdollisuutta ei löytynyt." },
+                    { status: 404, headers: corsHeaders }
+                );
+            }
 
-                            // Rajoitetaan varauskoodin kokeilukertoja.
+            // Rajoitetaan varauskoodin kokeilukertoja.
             const clientIp = request.headers.get("CF-Connecting-IP");
 
             if (!clientIp) {
@@ -388,15 +394,8 @@ export default {
                     { status: 429, headers: corsHeaders }
                 );
             }
-            
-                return Response.json(
-                    { error: "Varausmahdollisuutta ei löytynyt." },
-                    { status: 404, headers: corsHeaders }
-                );
-            }
 
-            // Varauskoodin tarkistus lisätään seuraavassa vaiheessa.
-                        // Tarkistetaan varauskoodi.
+            // Tarkistetaan varauskoodi.
             const validCode = await verifyReservationCode(
                 code,
                 event.access_code_hash
@@ -418,7 +417,153 @@ export default {
             );
         }
 
-        return Response.json(
+
+        // Uuden varauksen tallentaminen.
+        if (url.pathname === "/reservation/create" && request.method === "POST") {
+            let data;
+
+            try {
+                data = await request.json();
+            } catch {
+                return Response.json(
+                    { error: "Virheellinen pyyntö." },
+                    { status: 400, headers: corsHeaders }
+                );
+            }
+
+            const {
+                planId,
+                code,
+                stallId,
+                stallNumber,
+                sellerName,
+                sellerEmail,
+                sellerPhone
+            } = data;
+
+            if (
+                typeof planId !== "string" ||
+                typeof code !== "string" ||
+                !code.trim() ||
+                typeof stallId !== "string" ||
+                !stallId.trim() ||
+                !Number.isInteger(stallNumber) ||
+                typeof sellerName !== "string" ||
+                !sellerName.trim() ||
+                typeof sellerEmail !== "string" ||
+                !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(sellerEmail.trim()) ||
+                (
+                    sellerPhone !== undefined &&
+                    sellerPhone !== null &&
+                    typeof sellerPhone !== "string"
+                )
+            ) {
+                return Response.json(
+                    { error: "Varauksen tiedot eivät ole kelvolliset." },
+                    { status: 400, headers: corsHeaders }
+                );
+            }
+
+            const event = await env.DB.prepare(`
+                SELECT id, access_code_hash
+                FROM events
+                WHERE plan_id = ? AND enabled = 1
+            `).bind(planId).first();
+
+            if (!event) {
+                return Response.json(
+                    { error: "Varausmahdollisuutta ei löytynyt." },
+                    { status: 404, headers: corsHeaders }
+                );
+            }
+
+            const validCode = await verifyReservationCode(
+                code,
+                event.access_code_hash
+            );
+
+            if (!validCode) {
+                return Response.json(
+                    { error: "Varauskoodi on virheellinen." },
+                    { status: 401, headers: corsHeaders }
+                );
+            }
+
+            // Tarkistetaan, että kojupaikka kuuluu julkaistuun suunnitelmaan.
+            const publishedPlan = await env.PLANS.get("active-plan.json");
+
+            if (!publishedPlan) {
+                return Response.json(
+                    { error: "Julkaistua suunnitelmaa ei löytynyt." },
+                    { status: 404, headers: corsHeaders }
+                );
+            }
+
+            const plan = JSON.parse(publishedPlan);
+
+            const stall = plan.kojupaikat.find(
+                paikka => paikka.id === stallId &&
+                    paikka.number === stallNumber
+            );
+
+            if (!stall) {
+                return Response.json(
+                    { error: "Valittua kojupaikkaa ei löytynyt." },
+                    { status: 400, headers: corsHeaders }
+                );
+            }
+
+            const reservationId = crypto.randomUUID();
+
+            try {
+                await env.DB.prepare(`
+                    INSERT INTO reservations (
+                        id,
+                        event_id,
+                        stall_id,
+                        stall_number,
+                        seller_name,
+                        seller_email,
+                        seller_phone,
+                        status
+                    )
+                    VALUES (?, ?, ?, ?, ?, ?, ?, 'reserved')
+                `).bind(
+                    reservationId,
+                    event.id,
+                    stallId,
+                    stallNumber,
+                    sellerName.trim(),
+                    sellerEmail.trim(),
+                    sellerPhone ? sellerPhone.trim() : null
+                ).run();
+
+            } catch (error) {
+                if (
+                    error.message &&
+                    error.message.includes("unique_active_stall_reservation")
+                ) {
+                    return Response.json(
+                        { error: "Tämä kojupaikka on jo varattu." },
+                        { status: 409, headers: corsHeaders }
+                    );
+                }
+
+                throw error;
+            }
+
+            return Response.json(
+                {
+                    success: true,
+                    reservationId: reservationId,
+                    message: "Varauspyyntö tallennettiin onnistuneesti."
+                },
+                { headers: corsHeaders }
+            );
+        }
+
+
+                return Response.json(
             { error: "Tuntematon osoite tai pyyntö." },
             { status: 404 }
         );

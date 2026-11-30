@@ -16,3 +16,10 @@ Thumbs.db
 # User data
 Suunnitelmat/
 varmuuskopiot/
+
+# wrangler files
+.wrangler
+.dev.vars*
+!.dev.vars.example
+.env*
+!.env.example

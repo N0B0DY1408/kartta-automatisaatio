@@ -5,7 +5,9 @@
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "build": "electron-builder"
+    "build": "electron-builder",
+    "deploy": "wrangler deploy",
+    "preview": "wrangler dev"
   },
   "build": {
     "appId": "fi.karttaautomaatio.app",
@@ -49,15 +51,17 @@
         "from": "help",
         "to": "help",
         "filter": [
-            "**/*"
+          "**/*"
         ]
-    }
+      }
     ],
     "win": {
       "target": [
         {
           "target": "nsis",
-          "arch": ["x64"]
+          "arch": [
+            "x64"
+          ]
         }
       ]
     },
@@ -67,7 +71,6 @@
       "allowToChangeInstallationDirectory": true
     }
   },
-
   "repository": {
     "type": "git",
     "url": "git+https://github.com/N0B0DY1408/kartta-automatisaatio.git"
@@ -82,15 +85,13 @@
   "homepage": "https://github.com/N0B0DY1408/kartta-automatisaatio#readme",
   "devDependencies": {
     "electron": "^45.2.2",
-    "electron-builder": "^26.18.0"
+    "electron-builder": "^26.18.0",
+    "wrangler": "^4.168.0"
   },
   "allowScripts": {
     "electron-builder@26.18.0": true,
     "electron-winstaller@5.4.0": true,
     "esbuild@0.28.2": true,
     "workerd@1.20261110.1": true
-  },
-  "dependencies": {
-    "wrangler": "^4.160.1"
   }
 }

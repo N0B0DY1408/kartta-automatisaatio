@@ -5,10 +5,17 @@
   "main": "src/index.js",
   "compatibility_date": "2026-11-16",
   "workers_dev": true,
-  "kv_namespaces": [
+    "kv_namespaces": [
     {
       "binding": "PLANS",
       "id": "c9464b9858154f85a83fdf3f97824bf9"
+    }
+  ],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "kartta-varaukset",
+      "database_id": "48c4cff7-c5d0-400c-a1ec-f4f0abc75e05"
     }
   ]
 }
