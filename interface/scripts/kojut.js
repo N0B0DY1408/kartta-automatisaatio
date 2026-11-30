@@ -35,11 +35,23 @@ function luoKojupaikka(number, keskipiste, palautettuData = null) {
             3
         );
 
+    // Tarkistetaan, onko kojupaikalla aktiivinen varaus.
+    const onVarattu =
+        palautettuData?.varaus &&
+        ["reserved", "paid"].includes(
+            palautettuData.varaus.status
+        );
+
+    // Valitaan kojupaikan väri varaustilanteen mukaan.
+    const kojupaikanVari = onVarattu
+        ? "#dc2626"
+        : "#3388ff";
+
     // Luodaan kojupaikan suorakulmio.
     const layer = L.polygon(kulmat, {
-        color: "#3388ff",
+        color: kojupaikanVari,
         weight: 3,
-        fillColor: "#3388ff",
+        fillColor: kojupaikanVari,
         fillOpacity: 0.35
     });
 
@@ -371,7 +383,51 @@ function luoKojupaikanKortti(paikkaData) {
     alueNumeroDisplay.textContent = "Alueen numero: -";
 
     const tilaDisplay = document.createElement("p");
-    tilaDisplay.textContent = "Tila: Vapaa";
+
+    const varausTila = paikkaData.varaus?.status;
+
+    if (varausTila === "paid") {
+        tilaDisplay.textContent = "Tila: Maksettu";
+        tilaDisplay.className = "kojuTila maksettu";
+    } else if (varausTila === "reserved") {
+        tilaDisplay.textContent = "Tila: Varattu";
+        tilaDisplay.className = "kojuTila varattu";
+    } else {
+        tilaDisplay.textContent = "Tila: Vapaa";
+        tilaDisplay.className = "kojuTila vapaa";
+    }
+
+    // Varauksen ja myyjän tiedot.
+    const varausTiedotDisplay = document.createElement("div");
+    varausTiedotDisplay.className = "kojuVarausTiedot";
+
+    if (paikkaData.varaus) {
+
+        const varaus = paikkaData.varaus;
+
+        const kojunNimi = document.createElement("p");
+        kojunNimi.textContent =
+            "Kojun nimi: " + (varaus.stall_name || "-");
+
+        const myyjanNimi = document.createElement("p");
+        myyjanNimi.textContent =
+            "Myyjä: " + (varaus.seller_name || "-");
+
+        const myyjanEmail = document.createElement("p");
+        myyjanEmail.textContent =
+            "Sähköposti: " + (varaus.seller_email || "-");
+
+        const myyjanPuhelin = document.createElement("p");
+        myyjanPuhelin.textContent =
+            "Puhelin: " + (varaus.seller_phone || "-");
+
+        varausTiedotDisplay.append(
+            kojunNimi,
+            myyjanNimi,
+            myyjanEmail,
+            myyjanPuhelin
+        );
+    }
 
     paikkaData.element = paikkaDiv;
     paikkaData.alueNumeroDisplay = alueNumeroDisplay;
@@ -405,6 +461,7 @@ function luoKojupaikanKortti(paikkaData) {
         numeroDisplay,
         alueNumeroDisplay,
         tilaDisplay,
+        varausTiedotDisplay,
         muokkaaButton,
         poistaButton
     );

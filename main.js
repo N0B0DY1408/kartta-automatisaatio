@@ -404,6 +404,105 @@ ipcMain.handle("publish-plan", async function (
     }
 });
 
+// HAETAAN AKTIIVINEN JULKAISTU SUUNNITELMA
+ipcMain.handle("get-published-plan", async function () {
+
+    try {
+
+        const response = await fetch(
+            `${workerUrl}/plan`,
+            {
+                method: "GET",
+                signal: AbortSignal.timeout(30000)
+            }
+        );
+
+        let result;
+
+        try {
+            result = await response.json();
+        } catch {
+            throw new Error(
+                "Julkaisupalvelin palautti virheellisen vastauksen."
+            );
+        }
+
+        if (!response.ok) {
+            throw new Error(
+                result.error ||
+                `Julkaistun suunnitelman hakeminen epäonnistui. HTTP ${response.status}`
+            );
+        }
+
+        return result;
+
+    } catch (error) {
+
+        console.error(
+            "Julkaistun suunnitelman hakeminen epäonnistui:",
+            error
+        );
+
+        throw new Error(
+            error.message || "Julkaistua suunnitelmaa ei voitu hakea."
+        );
+    }
+});
+
+// HAETAAN JULKAISTUN SUUNNITELMAN VARAUKSET
+ipcMain.handle("get-published-reservations", async function (event, publishCode) {
+
+    if (
+        typeof publishCode !== "string" ||
+        !publishCode.trim()
+    ) {
+        throw new Error("Julkaisukoodi puuttuu.");
+    }
+
+    try {
+
+        const response = await fetch(
+            `${workerUrl}/reservation/list`,
+            {
+                method: "GET",
+                headers: {
+                    "Authorization": `Bearer ${publishCode}`
+                },
+                signal: AbortSignal.timeout(30000)
+            }
+        );
+
+        let result;
+
+        try {
+            result = await response.json();
+        } catch {
+            throw new Error(
+                "Julkaisupalvelin palautti virheellisen vastauksen."
+            );
+        }
+
+        if (!response.ok) {
+            throw new Error(
+                result.error ||
+                `Varausten hakeminen epäonnistui. HTTP ${response.status}`
+            );
+        }
+
+        return result;
+
+    } catch (error) {
+
+        console.error(
+            "Julkaistun suunnitelman varausten hakeminen epäonnistui:",
+            error
+        );
+
+        throw new Error(
+            error.message || "Varauksia ei voitu hakea."
+        );
+    }
+});
 
 // AVATAAN OHJEIKKUNA
 ipcMain.handle("open-help", function () {

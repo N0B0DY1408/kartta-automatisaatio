@@ -13,6 +13,13 @@ const reservationForm = document.getElementById("reservationForm");
 
 let selectedStallNumber = null;
 
+let selectedStallId = null;
+
+let reservationMap = null;
+
+let stalls = new Map();
+
+let stallElements = new Map();
 
 // =================================
 // VARAUSKOODIN TARKISTAMINEN
@@ -97,9 +104,12 @@ accessButton.addEventListener("click", async function () {
 
     } catch (error) {
 
-        console.error("Varauskoodin tarkistus epäonnistui:", error);
-
-        alert(error.message);
+        if (error.message === "Tämä kojupaikka on jo varattu.") {
+            alert(error.message);
+        } else {
+            console.error("Varauksen tallentaminen epäonnistui:", error);
+            alert(error.message);
+        }
 
     } finally {
 
@@ -114,9 +124,6 @@ accessButton.addEventListener("click", async function () {
 // VARAUSLOMAKKEEN TESTIVAIHE
 // =================================
 
-
-
-
 reservationForm.addEventListener("submit", async function (event) {
 
     event.preventDefault();
@@ -126,9 +133,15 @@ reservationForm.addEventListener("submit", async function (event) {
         return;
     }
 
+    const stallName = document.getElementById("stallName").value.trim();
     const sellerName = document.getElementById("sellerName").value.trim();
     const sellerEmail = document.getElementById("sellerEmail").value.trim();
     const sellerPhone = document.getElementById("sellerPhone").value.trim();
+
+    if (!stallName) {
+        alert("Anna kojulle nimi.");
+        return;
+    }
 
     const accessCode = document.getElementById(
         "reservationAccessCode"
@@ -167,6 +180,7 @@ reservationForm.addEventListener("submit", async function (event) {
                     code: accessCode,
                     stallId: selectedStallId,
                     stallNumber: selectedStallNumber,
+                    stallName: stallName,
                     sellerName: sellerName,
                     sellerEmail: sellerEmail,
                     sellerPhone: sellerPhone
@@ -212,6 +226,8 @@ async function loadReservationPlan() {
 
     try {
 
+        console.log("Ennen suunnitelman hakua:", document.getElementById("map"));
+
         const response = await fetch(
             "https://kartta-julkaisupalvelu.tuikkamatias.workers.dev/plan",
             {
@@ -224,6 +240,8 @@ async function loadReservationPlan() {
         }
 
         const plan = await response.json();
+
+        console.log("Suunnitelman lataamisen jälkeen:", document.getElementById("map"));
 
         if (!plan.map || !plan.map.center ||
             !Array.isArray(plan.kojupaikat)) {
@@ -250,10 +268,15 @@ async function loadReservationPlan() {
 
 function createReservationMap(plan) {
 
-    if (map) {
-        map.remove();
-        map = null;
+    console.log("Ennen map.remove:", document.getElementById("map"));
+    console.log("Onko map olemassa:", map);
+
+    if (reservationMap) {
+        reservationMap.remove();
+        reservationMap = null;
     }
+
+    console.log("Map.remove-kohdan jälkeen:", document.getElementById("map"));
 
     const mapContainer = document.getElementById("map");
 
@@ -265,7 +288,7 @@ function createReservationMap(plan) {
         plan.map.center.lng
     ];
 
-    map = L.map(mapContainer).setView(
+    reservationMap = L.map(mapContainer).setView(
         center,
         plan.map.zoom
     );
@@ -273,7 +296,7 @@ function createReservationMap(plan) {
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
         maxZoom: 19,
         attribution: '&copy; OpenStreetMap'
-    }).addTo(map);
+    }).addTo(reservationMap);
 
     plan.kojupaikat.forEach(function (paikka) {
 
@@ -288,8 +311,8 @@ function createReservationMap(plan) {
             color: "#3388ff",
             weight: 2,
             fillColor: "#3388ff",
-            fillOpacity: 0.35
-        }).addTo(map);
+            fillOpacity: 0.35 
+        }).addTo(reservationMap);
 
         const popupContent = document.createElement("div");
 
@@ -348,11 +371,11 @@ function createReservationStallList(kojupaikat) {
 // KOJUPAIKAN VALINTA
 // =================================
 
-// =================================
-// KOJUPAIKAN VALINTA
-// =================================
-
 function selectReservationStall(id) {
+
+    console.log("Valittavan kojun ID:", id);
+    console.log("Löytyykö listaelementti:", stallElements.get(id));
+    console.log("Löytyykö karttapolygoni:", stalls.get(id));
 
     const selectedElement = stallElements.get(id);
     const selectedStall = stalls.get(id);
@@ -405,7 +428,7 @@ function selectReservationStall(id) {
     selectedStall.bringToFront();
 
     // Siirretään kartta valitun kojupaikan kohdalle.
-    map.setView(
+    reservationMap.setView(
         selectedStall.getBounds().getCenter(),
         19,
         {

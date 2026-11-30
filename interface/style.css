@@ -407,6 +407,28 @@ nav {
     margin: 3px 0;
 }
 
+/* Kojupaikan varaustilan värit */
+.kojuTila {
+    font-weight: bold;
+    padding: 3px;
+    border-radius: 4px;
+}
+
+.kojuTila.vapaa {
+    color: #166534;
+    background-color: #dcfce7;
+}
+
+.kojuTila.varattu {
+    color: #991b1b;
+    background-color: #fee2e2;
+}
+
+.kojuTila.maksettu {
+    color: #14532d;
+    background-color: #bbf7d0;
+}
+
 .koju button {
     padding: 3px 8px;
     margin: 3px 2px 0 2px;
@@ -428,6 +450,20 @@ nav {
     display: none;
 }
 
+/* Kojukortin varaustiedot */
+.kojuVarausTiedot {
+    margin: 6px 0;
+    padding: 5px;
+    background-color: #f1f5f9;
+    border-radius: 5px;
+    text-align: left;
+}
+
+.kojuVarausTiedot p {
+    font-size: 11px;
+    margin: 3px 0;
+    overflow-wrap: anywhere;
+}
 
 /* =================================
    PARKKIPAIKKOJEN KORTIT

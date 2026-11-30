@@ -304,8 +304,104 @@ export default {
             });
         }
 
-                // Varauskoodin tarkistaminen.
-                // Varauskoodin tarkistaminen.
+        // Julkaistun suunnitelman varausten hakeminen.
+        // Tämä reitti on tarkoitettu vain karttasovelluksen ylläpitäjälle.
+        if (url.pathname === "/reservation/list" && request.method === "GET") {
+
+            // Tarkistetaan ylläpitäjän julkaisukoodi.
+            const authorization = request.headers.get("Authorization");
+            const expected = `Bearer ${env.PUBLISH_CODE}`;
+
+            if (!env.PUBLISH_CODE || authorization !== expected) {
+                return Response.json(
+                    { error: "Käyttöoikeus evätty." },
+                    { status: 401, headers: corsHeaders }
+                );
+            }
+
+            // Haetaan parhaillaan julkaistu suunnitelma.
+            const publishedPlan = await env.PLANS.get("active-plan.json");
+
+            if (!publishedPlan) {
+                return Response.json(
+                    { error: "Julkaistua suunnitelmaa ei löytynyt." },
+                    { status: 404, headers: corsHeaders }
+                );
+            }
+
+            let plan;
+
+            try {
+                plan = JSON.parse(publishedPlan);
+            } catch {
+                return Response.json(
+                    { error: "Julkaistun suunnitelman tietoja ei voitu lukea." },
+                    { status: 500, headers: corsHeaders }
+                );
+            }
+
+            // Tarkistetaan, että suunnitelmalla on tunniste.
+            if (!plan.id) {
+                return Response.json(
+                    { error: "Suunnitelman tunniste puuttuu." },
+                    { status: 400, headers: corsHeaders }
+                );
+            }
+
+            // Tarkistetaan, että varaukset ovat käytössä.
+            const event = await env.DB.prepare(`
+                SELECT id
+                FROM events
+                WHERE plan_id = ? AND enabled = 1
+            `).bind(plan.id).first();
+
+            if (!event) {
+                return Response.json(
+                    {
+                        success: true,
+                        reservations: []
+                    },
+                    {
+                        headers: {
+                            ...corsHeaders,
+                            "Cache-Control": "no-store"
+                        }
+                    }
+                );
+            }
+
+            // Haetaan aktiiviset varaukset ja niiden tiedot.
+            // Tämä reitti on suojattu ylläpitäjän julkaisukoodilla.
+            const result = await env.DB.prepare(`
+                SELECT
+                    stall_id,
+                    stall_number,
+                    stall_name,
+                    seller_name,
+                    seller_email,
+                    seller_phone,
+                    status
+                FROM reservations
+                WHERE event_id = ?
+                AND status IN ('reserved', 'paid')
+                ORDER BY stall_number
+            `).bind(event.id).all();
+
+            return Response.json(
+                {
+                    success: true,
+                    reservations: result.results || []
+                },
+                {
+                    headers: {
+                        ...corsHeaders,
+                        "Cache-Control": "no-store"
+                    }
+                }
+            );
+        }
+    
+        // Varauskoodin tarkistaminen.
         if (url.pathname === "/reservation/access" && request.method === "POST") {
             let data;
 
@@ -436,6 +532,7 @@ export default {
                 code,
                 stallId,
                 stallNumber,
+                stallName,
                 sellerName,
                 sellerEmail,
                 sellerPhone
@@ -448,6 +545,9 @@ export default {
                 typeof stallId !== "string" ||
                 !stallId.trim() ||
                 !Number.isInteger(stallNumber) ||
+                typeof stallName !== "string" ||
+                !stallName.trim() ||
+                stallName.trim().length > 100 ||
                 typeof sellerName !== "string" ||
                 !sellerName.trim() ||
                 typeof sellerEmail !== "string" ||
@@ -517,31 +617,36 @@ export default {
 
             try {
                 await env.DB.prepare(`
-                    INSERT INTO reservations (
-                        id,
-                        event_id,
-                        stall_id,
-                        stall_number,
-                        seller_name,
-                        seller_email,
-                        seller_phone,
-                        status
-                    )
-                    VALUES (?, ?, ?, ?, ?, ?, ?, 'reserved')
-                `).bind(
-                    reservationId,
-                    event.id,
-                    stallId,
-                    stallNumber,
-                    sellerName.trim(),
-                    sellerEmail.trim(),
-                    sellerPhone ? sellerPhone.trim() : null
-                ).run();
+                INSERT INTO reservations (
+                    id,
+                    event_id,
+                    stall_id,
+                    stall_number,
+                    stall_name,
+                    seller_name,
+                    seller_email,
+                    seller_phone,
+                    status
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'reserved')
+            `).bind(
+                reservationId,
+                event.id,
+                stallId,
+                stallNumber,
+                stallName.trim(),
+                sellerName.trim(),
+                sellerEmail.trim(),
+                sellerPhone ? sellerPhone.trim() : null
+            ).run();
 
             } catch (error) {
                 if (
                     error.message &&
-                    error.message.includes("unique_active_stall_reservation")
+                    (
+                        error.message.includes("unique_active_stall_reservation") ||
+                        error.message.includes("UNIQUE constraint failed: reservations.event_id, reservations.stall_id")
+                    )
                 ) {
                     return Response.json(
                         { error: "Tämä kojupaikka on jo varattu." },

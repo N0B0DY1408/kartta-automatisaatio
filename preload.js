@@ -48,6 +48,17 @@ contextBridge.exposeInMainWorld("planStorage", {
         );
     },
 
+    getPublishedPlan: function () {
+        return ipcRenderer.invoke("get-published-plan");
+    },
+
+    getPublishedReservations: function (publishCode) {
+        return ipcRenderer.invoke(
+            "get-published-reservations",
+            publishCode
+        );
+    },
+
     exportPlan: function (planData) {
         return ipcRenderer.invoke("export-plan", planData);
     },
