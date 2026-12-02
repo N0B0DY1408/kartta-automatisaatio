@@ -747,8 +747,75 @@ export default {
             );
         }
 
+        // Maanmittauslaitoksen karttatiilien välittäminen.
+        const tileMatch = url.pathname.match(
+            /^\/maptiles\/(perus|maasto|satelliitti)\/(\d+)\/(\d+)\/(\d+)\.png$/
+        );
 
-                return Response.json(
+        if (tileMatch && request.method === "GET") {
+
+            if (!env.MML_API_KEY) {
+                return new Response("Karttapalvelun API-avain puuttuu.", {
+                    status: 500,
+                    headers: corsHeaders
+                });
+            }
+
+            const [, layer, zoomText, yText, xText] = tileMatch;
+
+            const zoom = Number(zoomText);
+            const y = Number(yText);
+            const x = Number(xText);
+
+            // Tarkistetaan koordinaattien kelvollisuus.
+            const maxTile = Math.pow(2, zoom);
+
+            if (
+                zoom < 0 ||
+                zoom > 16 ||
+                y < 0 ||
+                x < 0 ||
+                y >= maxTile ||
+                x >= maxTile
+            ) {
+                return new Response("Virheelliset karttatiilien koordinaatit.", {
+                    status: 400,
+                    headers: corsHeaders
+                });
+            }
+
+            // Muutetaan sovelluksen karttapohjan nimet MML:n tasoiksi.
+            const mmlLayers = {
+                perus: "taustakartta",
+                maasto: "maastokartta",
+                satelliitti: "ortokuva"
+            };
+
+            const mmlLayer = mmlLayers[layer];
+
+            const tileUrl =
+                `https://avoin-karttakuva.maanmittauslaitos.fi/avoin/wmts/1.0.0/${mmlLayer}/default/WGS84_Pseudo-Mercator/${zoom}/${y}/${x}.png`;
+
+            // MML käyttää API-avainta Basic Authentication -tunnistuksessa.
+            const credentials = btoa(`${env.MML_API_KEY}:`);
+
+            const tileResponse = await fetch(tileUrl, {
+                headers: {
+                    "Authorization": `Basic ${credentials}`
+                }
+            });
+
+            return new Response(tileResponse.body, {
+                status: tileResponse.status,
+                headers: {
+                    ...corsHeaders,
+                    "Content-Type": tileResponse.headers.get("Content-Type") || "image/png",
+                    "Cache-Control": "public, max-age=86400"
+                }
+            });
+        }
+
+            return Response.json(
             { error: "Tuntematon osoite tai pyyntö." },
             { status: 404 }
         );

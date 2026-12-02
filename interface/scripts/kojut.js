@@ -59,6 +59,26 @@ function luoKojupaikka(number, keskipiste, palautettuData = null) {
         layer.addTo(map);
     }
 
+    // Luodaan kojupaikan numeromerkintä kartalle.
+    const numeroMerkki = L.marker(
+        palautettuData?.center
+            ? L.latLng(palautettuData.center.lat, palautettuData.center.lng)
+            : L.latLng(keskipiste.lat, keskipiste.lng),
+        {
+            icon: L.divIcon({
+                className: "koju-numero",
+                html: `<div>${number}</div>`,
+                iconSize: [32, 32],
+                iconAnchor: [16, 16]
+            }),
+            interactive: false
+        }
+    );
+
+    if (naytaKojutKartalla) {
+        numeroMerkki.addTo(map);
+    }
+
     // Estetään yksittäisten kulmapisteiden muokkaaminen.
     // Siirtäminen ja kiertäminen otetaan käyttöön
     // myöhemmin erillisessä muokkausnäkymässä.
@@ -90,6 +110,7 @@ function luoKojupaikka(number, keskipiste, palautettuData = null) {
         rotation: palautettuData?.rotation ?? 0,
 
         layer: layer,
+        numeroMerkki: numeroMerkki,
         coordinates: kulmat,
 
         alueId: palautettuData?.alueId ?? null,
@@ -176,7 +197,80 @@ function paivitaKoordinaatit(paikkaData, layer) {
         paikkaData.coordinates
     ).getCenter();
 
+    // Siirretään numeromerkintä kojupaikan uuteen keskipisteeseen.
+    if (paikkaData.numeroMerkki) {
+        paikkaData.numeroMerkki.setLatLng(paikkaData.center);
+    }
+
 }
+
+
+function paivitaKojupaikanVaraustiedot(paikkaData) {
+
+    // Päivitetään kojupaikan tila.
+    const varausTila = paikkaData.varaus?.status;
+
+    paikkaData.status = varausTila &&
+        ["reserved", "paid"].includes(varausTila)
+        ? varausTila
+        : "available";
+
+    // Päivitetään kartalla näkyvän kojupaikan väri.
+    const vari = paikkaData.status === "available"
+        ? "#3388ff"
+        : "#dc2626";
+
+    paikkaData.layer.setStyle({
+        color: vari,
+        fillColor: vari,
+        weight: 3,
+        fillOpacity: 0.35
+    });
+
+    // Päivitetään kojupaikan kortti.
+    if (paikkaData.element) {
+        const tila = paikkaData.element.querySelector(".kojuTila");
+        const varausTiedot = paikkaData.element.querySelector(".kojuVarausTiedot");
+
+        if (tila) {
+            tila.textContent = paikkaData.status === "paid"
+                ? "Tila: Maksettu"
+                : paikkaData.status === "reserved"
+                    ? "Tila: Varattu"
+                    : "Tila: Vapaa";
+
+            tila.className = "kojuTila " + (
+                paikkaData.status === "paid"
+                    ? "maksettu"
+                    : paikkaData.status === "reserved"
+                        ? "varattu"
+                        : "vapaa"
+            );
+        }
+
+        if (varausTiedot) {
+            varausTiedot.replaceChildren();
+
+            if (paikkaData.varaus) {
+                const tiedot = [
+                    ["Kojun nimi", paikkaData.varaus.stall_name],
+                    ["Myyjä", paikkaData.varaus.seller_name],
+                    ["Sähköposti", paikkaData.varaus.seller_email],
+                    ["Puhelin", paikkaData.varaus.seller_phone]
+                ];
+
+                tiedot.forEach(function ([otsikko, arvo]) {
+                    const p = document.createElement("p");
+                    p.textContent = otsikko + ": " + (arvo || "-");
+                    varausTiedot.appendChild(p);
+                });
+            }
+        }
+    }
+
+    scheduleAutosave();
+}
+
 
 function valitseKojupaikka(paikkaData, event = null) {
 
@@ -451,6 +545,17 @@ function luoKojupaikanKortti(paikkaData) {
         muokkausKojuKorkeus.value = paikkaData.height;
         muokkausKojuRotaatiokulma.value = paikkaData.rotation;
 
+        // Näytetään varauksen poistopainike vain varatulle kojupaikalle.
+        const varausButton = document.getElementById(
+            "poistaKojunVarausButton"
+        );
+
+        varausButton.style.display =
+            paikkaData.varaus &&
+            ["reserved", "paid"].includes(paikkaData.varaus.status)
+                ? "block"
+                : "none";
+
     });
 
     // Poistopainike.
@@ -520,3 +625,78 @@ function luoKojupaikanKortti(paikkaData) {
     });
 
 }
+
+
+// Poistetaan valitun kojupaikan varaus.
+document.getElementById("poistaKojunVarausButton")
+.addEventListener("click", function () {
+
+    if (!valittuKojupaikka) return;
+
+    const paikkaData = valittuKojupaikka;
+
+    if (!paikkaData.varaus) return;
+
+    const vahvistus = confirm(
+        "Haluatko varmasti poistaa kojupaikan #" +
+        paikkaData.number +
+        " varauksen?"
+    );
+
+    if (!vahvistus) return;
+
+    // Poistetaan varauksen tiedot.
+    paikkaData.varaus = null;
+
+    // Palautetaan kojupaikka vapaaksi.
+    paikkaData.status = "available";
+
+    // Päivitetään kortti, kartan väri ja tallennus.
+    paivitaKojupaikanVaraustiedot(paikkaData);
+
+    // Piilotetaan varauksen poistopainike.
+    this.style.display = "none";
+
+    console.log(
+        "Kojupaikan varaus poistettu:",
+        paikkaData.number
+    );
+});
+
+// Kojupaikkojen lisäämistilan hallinta.
+const lisaaKojupaikkaButton = document.getElementById(
+    "lisaaKojupaikkaButton"
+);
+
+const kojuLisaysTila = document.getElementById(
+    "kojuLisaysTila"
+);
+
+lisaaKojupaikkaButton.addEventListener("click", function () {
+
+    // Varmistetaan, että ollaan kojut-näkymässä.
+    if (Number(kytkin.value) !== 0) return;
+
+    if (window.kojuPlacementMode) {
+
+        // Lopetetaan lisääminen.
+        window.kojuPlacementMode = false;
+
+        lisaaKojupaikkaButton.textContent = "+ Lisää kojupaikka";
+        kojuLisaysTila.style.display = "none";
+
+        console.log("Kojupaikkojen lisääminen lopetettu.");
+
+    } else {
+
+        // Käynnistetään lisääminen.
+        window.kojuPlacementMode = true;
+
+        lisaaKojupaikkaButton.textContent = "Lopeta lisääminen";
+        kojuLisaysTila.style.display = "inline";
+
+        console.log(
+            "Kojupaikkojen lisääminen käynnissä. Klikkaa karttaa."
+        );
+    }
+});

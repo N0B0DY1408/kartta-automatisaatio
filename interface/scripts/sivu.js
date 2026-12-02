@@ -12,7 +12,6 @@ const naytaKojutKytkin = document.getElementById("naytaKojut");
 
 const naytaParkitKytkin = document.getElementById("naytaParkit");
 
-// Kojupaikan muokkausnäkymän kentät.
 const valitunKojupaikanTiedot = document.getElementById("valitunKojupaikanTiedot");
 
 const muokkausKojuNumero = document.getElementById("muokkausKojuNumero");
@@ -27,20 +26,116 @@ const muokkausKojuRotaatiokulma = document.getElementById("muokkausKojuRotaatiok
 
 let kojupaikanSiirtoKaynnissa = false;
 
+let tekstimerkinnanLisaysKaynnissa = false;
+
+const navTabs = document.querySelectorAll(".nav-tab");
+const navContents = document.querySelectorAll(".nav-content");
+
+function lopetaKaikkiPiirtotilat() {
+
+    // Lopetetaan kojupaikkojen lisääminen.
+    if (window.kojuPlacementMode) {
+        window.kojuPlacementMode = false;
+
+        const painike = document.getElementById("lisaaKojupaikkaButton");
+        const tila = document.getElementById("kojuLisaysTila");
+
+        if (painike) {
+            painike.textContent = "+ Lisää kojupaikka";
+        }
+
+        if (tila) {
+            tila.style.display = "none";
+        }
+    }
+
+    // Lopetetaan parkkialueen piirtäminen.
+    if (typeof aktiivinenParkkiTyyppi !== "undefined" &&
+        aktiivinenParkkiTyyppi !== null) {
+
+        map.pm.disableDraw();
+        aktiivinenParkkiTyyppi = null;
+    }
+
+    // Lopetetaan ajosuunnan piirtäminen.
+    if (aktiivinenAjosuuntaParkki) {
+
+        const parkki = aktiivinenAjosuuntaParkki;
+
+        // Poistetaan keskeneräinen reitti kartalta.
+        if (parkki.directionLayer) {
+            map.removeLayer(parkki.directionLayer);
+            parkki.directionLayer = null;
+        }
+
+        // Palautetaan parkkialueen popup.
+        parkki.layer.bindPopup(parkki.popupContent);
+
+        // Palautetaan ajosuuntapainikkeen teksti.
+        if (parkki.element) {
+            const painikkeet = parkki.element.querySelectorAll("button");
+
+            painikkeet.forEach(function (painike) {
+                if (painike.textContent === "Valmis") {
+                    painike.textContent = "Määritä ajosuunta";
+                }
+            });
+        }
+
+        aktiivinenAjosuuntaParkki = null;
+        ajosuunnanVaihe = null;
+        ajosuunnanPisteet = [];
+    }
+
+    // Lopetetaan alueiden piirtäminen.
+    if (alueidenPiirtoKaynnissa) {
+        vaihdaAlueidenPiirtotila();
+
+        alueidenPiirtoPainike.textContent = "Piirrä alueita";
+        alueLisaysTila.style.display = "none";
+    }
+
+    // Lopetetaan mahdollinen muu Leaflet-Geoman-piirtotila.
+    map.pm.disableDraw();
+}
+
+navTabs.forEach(function (tab) {
+    tab.addEventListener("click", function () {
+        const targetId = tab.dataset.tab;
+
+        lopetaKaikkiPiirtotilat();
+
+        navTabs.forEach(function (item) {
+            item.classList.remove("active");
+        });
+
+        navContents.forEach(function (content) {
+            content.style.display = "none";
+        });
+
+        tab.classList.add("active");
+
+        document.getElementById(targetId).style.display = "flex";
+    });
+});
+
+
 
 // Näkymän vaihtaminen
 kytkin.addEventListener("change", function () {
 
     const valittuNakyma = Number(kytkin.value);
 
-    // Piilotetaan tavallinen ja alueiden suunnittelunäkymä.
+    lopetaKaikkiPiirtotilat();
+
+    // Piilotetaan kaikki näkymät ensin.
     tavallinenNakyma.style.display = "none";
     kojupaikkaMuokkausNakyma.style.display = "none";
     alueNakyma.style.display = "none";
 
     // Jos poistutaan alueiden suunnittelunäkymästä,
     // lopetetaan mahdollinen alueiden piirtäminen.
-    if (valittuNakyma !== 1) {
+    if (valittuNakyma !== 2) {
 
         if (alueidenPiirtoKaynnissa) {
             vaihdaAlueidenPiirtotila();
@@ -49,16 +144,35 @@ kytkin.addEventListener("change", function () {
         naytaAlueet(false);
     }
 
-    // Tavallinen karttanäkymä
+    // Kojut
     if (valittuNakyma === 0) {
 
         tavallinenNakyma.style.display = "";
+        document.getElementById("markers").style.display = "";
+        document.getElementById("parkit").style.display = "none";
 
-        nakymaTeksti.textContent = "Tavallinen kartta";
+        // Palautetaan kojut kartalle käyttäjän näkyvyysasetuksen mukaan.
+        naytaKojut(naytaKojutKytkin.checked);
+
+        naytaParkit(false);
+        nakymaTeksti.textContent = "Kojut";
     }
 
-    // Alueiden suunnittelunäkymä
+    // Parkit
     else if (valittuNakyma === 1) {
+
+        tavallinenNakyma.style.display = "";
+        document.getElementById("markers").style.display = "none";
+        document.getElementById("parkit").style.display = "";
+
+        naytaKojut(false);
+        naytaParkit(true);
+
+        nakymaTeksti.textContent = "Parkit";
+    }
+
+    // Alueiden suunnittelu
+    else if (valittuNakyma === 2) {
 
         alueNakyma.style.display = "block";
 
@@ -67,11 +181,26 @@ kytkin.addEventListener("change", function () {
         naytaAlueet(true);
     }
 
+
+    // Päivitetään yläpalkin toimintopainikkeet valitun näkymän mukaan.
+    document.getElementById("kojuToiminnot").style.display =
+        valittuNakyma === 0 ? "block" : "none";
+
+    document.getElementById("parkkiToiminnot").style.display =
+        valittuNakyma === 1 ? "block" : "none";
+
+    document.getElementById("alueToiminnot").style.display =
+        valittuNakyma === 2 ? "block" : "none";
+
+
     setTimeout(function () {
         map.invalidateSize();
     }, 100);
 
 });
+
+// Asetetaan oikea näkymä heti sivun latautuessa.
+kytkin.dispatchEvent(new Event("change"));
 
 
 // Kojut kartalla päälle / pois
@@ -129,15 +258,41 @@ ohjeetButton.addEventListener("click", function () {
 });
 
 const alueidenPiirtoPainike = document.getElementById("alueidenPiirto");
+const alueLisaysTila = document.getElementById("alueLisaysTila");
 
 alueidenPiirtoPainike.addEventListener("click", function () {
 
     vaihdaAlueidenPiirtotila();
 
     if (alueidenPiirtoKaynnissa) {
+
         alueidenPiirtoPainike.textContent = "Lopeta alueiden piirtäminen";
+        alueLisaysTila.style.display = "inline";
+
     } else {
+
         alueidenPiirtoPainike.textContent = "Piirrä alueita";
+        alueLisaysTila.style.display = "none";
+
+    }
+
+});
+
+// Tekstimerkinnän lisäämisen painike.
+const tekstimerkinnanLisaysPainike = document.getElementById("tekstimerkinnanLisays");
+
+tekstimerkinnanLisaysPainike.addEventListener("click", function () {
+
+    vaihdaTekstimerkinnanLisaysTila();
+
+    if (tekstimerkinnanLisaysKaynnissa) {
+
+        tekstimerkinnanLisaysPainike.textContent = "Lopeta tekstimerkintä";
+
+    } else {
+
+        tekstimerkinnanLisaysPainike.textContent = "Lisää tekstimerkintä";
+
     }
 
 });

@@ -5,7 +5,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Kartta järjestelmä</title>
+    <title>Karttajärjestelmä</title>
 
     <!--leafletin css linkki-->
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
@@ -22,175 +22,278 @@
 <body>
 
     <header>
-        <h1>Kartta ohjelma</h1>
+        <h1>Karttaohjelma</h1>
 
         <button id="avaaOhjeet">Ohjeet ja QR-koodi</button>
     </header>
 
+    
     <nav>
-        <button id="uusiSuunnitelma">Uusi suunnitelma</button>
+        <!-- Kategoriat -->
+        <div class="nav-tabs">
+            <button class="nav-tab active" data-tab="tiedostoTab">
+                Suunnitelma
+            </button>
 
-        <button id="tallenna">Tallenna nykyinen suunnitelma</button>
+            <button class="nav-tab" data-tab="muokkaaminenTab">
+                Muokkaaminen
+            </button>
 
-        <select id="suunnitelmaValinta">
-            <option value="">Valitse suunnitelma</option>
-        </select>
-
-        <button id="avaaSuunnitelma">Avaa suunnitelma</button>
-
-        <button id="julkaiseKartta">Julkaise kartta</button>
-
-        <div id="julkaistunSuunnitelmanAvaus">
-            <label for="julkaisuKoodiInput">Julkaisukoodi:</label>
-            <input
-                type="password"
-                id="julkaisuKoodiInput"
-                placeholder="Anna julkaisukoodi"
-            >
-
-            <button id="avaaJulkaistuSuunnitelma">
-                Avaa julkaistu suunnitelma
+            <button class="nav-tab" data-tab="julkaisuTab">
+                Julkaisu
             </button>
         </div>
 
-        <button id="Tuo">Tuo suunnitelma</button>
+        <!-- Tiedosto-kategoria -->
+        <div id="tiedostoTab" class="nav-content">
+            <button id="uusiSuunnitelma">Uusi</button>
 
-        <button id="vie">Vie suunnitelma</button>
+            <button id="tallenna">Tallenna</button>
 
-        <input type="file" id="TuoInput" accept=".json,application/json" hidden>
+            <select id="suunnitelmaValinta">
+                <option value="">Valitse</option>
+            </select>
 
-        <h4 id="nakymaTeksti">Tavallinen kartta</h4>
+            <button id="avaaSuunnitelma">Avaa</button>
 
-        <label id="switch">
+            <button id="Tuo">Tuo</button>
+
+            <button id="vie">Vie</button>
+
             <input
-                type="range"
-                id="nakymaSwitch"
-                min="0"
-                max="1"
-                step="1"
-                value="0"
+                type="file"
+                id="TuoInput"
+                accept=".json,application/json"
+                hidden
             >
-            <span class="slider round"></span>
-        </label>
+        </div>
 
-        <div id="saveStatus">Saved</div>
-    </nav>
-
-    
-<div id="workspace">
-
-    <!-- Kartta -->
-    <div id="map" class="mapdiv"></div>
-
-    <!-- Hallintapaneelit -->
-    <div id="sivupaneeli">
-
-        <!-- Tavallinen karttanäkymä -->
-        <div id="tavallinenNakyma">
-
-            <input type="text" placeholder="Hae..." id="haku">
-
-            <section id="markers">
-                <h2>Kojujen hallinta</h2>
-
-                <div id="kojuAlueRyhmaContainer"></div>
-
-                <details id="alueettomatKojutRyhma" open>
-                    <summary>Ei aluetta</summary>
-                    <div id="alueettomatKojutLista"></div>
-                </details>
-            </section>
-
-            <section id="parkit">
-                <h2>Parkkipaikkojen hallinta</h2>
-            </section>
-
+        <!-- Muokkaaminen-kategoria -->
+        <div id="muokkaaminenTab" class="nav-content" style="display: none;">
             
-            <!-- Kojupaikkojen muokkausnäkymä -->
-            <section id="kojupaikkaMuokkausSisalto">
+            <div id="muokkausTilanValinta">
 
-                <div id="valitunKojupaikanTiedot" style="display: none;">
-
-                    <h3>Valittu kojupaikka</h3>
-
-                    <p>
-                        Numero:
-                        <strong id="muokkausKojuNumero"></strong>
-                    </p>
-
-                    <p>
-                        Nimi:
-                        <strong id="muokkausKojuNimi"></strong>
-                    </p>
-
-                    <label for="muokkausKojuLeveys">Leveys (m)</label>
-                    <input
-                        type="number"
-                        id="muokkausKojuLeveys"
-                        min="0.5"
-                        step="0.5"
-                        value="3"
-                    >
-
-                    <label for="muokkausKojuKorkeus">Korkeus (m)</label>
-                    <input
-                        type="number"
-                        id="muokkausKojuKorkeus"
-                        min="0.5"
-                        step="0.5"
-                        value="3"
-                    >
-
-                    <label for="muokkausKojuRotaatiokulma">
-                        Kiertokulma (astetta)
-                    </label>
-
-                    <input
-                        type="number"
-                        id="muokkausKojuRotaatiokulma"
-                        step="5"
-                        value="0"
-                    >
-
+                <div class="muokkausTilanNimet">
+                    <span>Kojut</span>
+                    <span>Parkit</span>
+                    <span>Alueet</span>
                 </div>
 
-            </section>
+                <span id="nakymaTeksti" style="display: none;"></span>
+
+                <label id="switch">
+                    <input
+                        type="range"
+                        id="nakymaSwitch"
+                        min="0"
+                        max="2"
+                        step="1"
+                        value="0"
+                    >
+                    <span class="slider round"></span>
+                </label>
+            </div>
+
+            <div id="karttapohjanValinta">
+                <span>Karttapohja</span>
+
+                <select id="karttapohjaSelect">
+                    <option value="perus">Peruskartta</option>
+                    <option value="maasto">Maastokartta</option>
+                    <option value="satelliitti">Satelliitti</option>
+                </select>
+            </div>
+
+            <div id="muokkausToiminnot">
+
+                <!-- Kojut-näkymän painikkeet -->
+                <div id="kojuToiminnot">
+                    <button id="lisaaKojupaikkaButton">
+                        + Lisää kojupaikka
+                    </button>
+
+                    <span id="kojuLisaysTila" style="display: none;">
+                        Lisääminen käynnissä – klikkaa karttaa
+                    </span>
+                </div>
+
+                <!-- Parkit-näkymän painikkeet -->
+                <div id="parkkiToiminnot" style="display: none;">
+                    <button id="lisaaHenkiloparkkiButton">
+                        + Henkilöautoparkki
+                    </button>
+
+                    <button id="lisaaInvaparkkiButton">
+                        + Invaparkki
+                    </button>
+
+                    <button id="lisaaEiSallittuParkkiButton">
+                        + Ei sallittu parkki
+                    </button>
+                </div>
+
+                <!-- Alueiden suunnittelun painikkeet -->
+                <div id="alueToiminnot" style="display: none;">
+                    <button id="alueidenPiirto">Piirrä alueita</button>
+
+                    <button id="tekstimerkinnanLisays">Lisää tekstimerkintä</button>
+
+                    <span id="alueLisaysTila" style="display: none;">
+                        Alueiden piirtäminen käynnissä – klikkaa karttaa
+                    </span>
+                </div>
+
+            </div>
 
         </div>
 
+        <!-- Julkaisu-kategoria -->
+        <div id="julkaisuTab" class="nav-content" style="display: none;">
+            <button id="julkaiseKartta">Julkaise kartta</button>
 
-        <!-- Alueiden suunnittelunäkymä -->
-        <div id="alueNakyma" style="display: none;">
+            <div id="julkaistunSuunnitelmanAvaus">
+                <label for="julkaisuKoodiInput">Julkaisukoodi:</label>
 
-            <h2>Alueiden hallinta</h2>
+                <input
+                    type="password"
+                    id="julkaisuKoodiInput"
+                    placeholder="Anna julkaisukoodi"
+                >
 
-            <button id="alueidenPiirto">Piirrä alueita</button>
+                <button id="avaaJulkaistuSuunnitelma">
+                    Avaa julkaistu suunnitelma
+                </button>
+            </div>
+        </div>
 
-            <hr>
+        <!-- Automaattisen tallennuksen tila -->
+        <div id="saveStatus">Saved</div>
+    </nav>
 
-            <h3>Kartan näkyvyys</h3>
 
-            <label>
-                <input type="checkbox" id="naytaKojut" checked>
-                Näytä kojut
-            </label>
+    
+    <div id="workspace">
 
-            <label>
-                <input type="checkbox" id="naytaParkit" checked>
-                Näytä parkkipaikat
-            </label>
+        <!-- Kartta -->
+        <div id="map" class="mapdiv"></div>
 
-            <hr>
+        <!-- Hallintapaneelit -->
+        <div id="sivupaneeli">
 
-            <section id="alueLista">
-                <h3>Suunnitellut alueet</h3>
-            </section>
+            <!-- Tavallinen karttanäkymä -->
+            <div id="tavallinenNakyma">
+
+                <input type="text" placeholder="Hae..." id="haku">
+
+                <section id="markers">
+                    <h2>Kojujen hallinta</h2>
+
+                    <div id="kojuAlueRyhmaContainer"></div>
+
+                    <details id="alueettomatKojutRyhma" open>
+                        <summary>Ei aluetta</summary>
+                        <div id="alueettomatKojutLista"></div>
+                    </details>
+                </section>
+
+                <section id="parkit" style="display: none;">
+                    <h2>Parkkipaikkojen hallinta</h2>
+                </section>
+
+                
+                <!-- Kojupaikkojen muokkausnäkymä -->
+                <section id="kojupaikkaMuokkausSisalto">
+
+                    <div id="valitunKojupaikanTiedot" style="display: none;">
+
+                        <h3>Valittu kojupaikka</h3>
+
+                        <p>
+                            Numero:
+                            <strong id="muokkausKojuNumero"></strong>
+                        </p>
+
+                        <p>
+                            Nimi:
+                            <strong id="muokkausKojuNimi"></strong>
+                        </p>
+
+                        <label for="muokkausKojuLeveys">Leveys (m)</label>
+                        <input
+                            type="number"
+                            id="muokkausKojuLeveys"
+                            min="0.5"
+                            step="0.5"
+                            value="3"
+                        >
+
+                        <label for="muokkausKojuKorkeus">Korkeus (m)</label>
+                        <input
+                            type="number"
+                            id="muokkausKojuKorkeus"
+                            min="0.5"
+                            step="0.5"
+                            value="3"
+                        >
+
+                        <label for="muokkausKojuRotaatiokulma">
+                            Kiertokulma (astetta)
+                        </label>
+
+                        <input
+                            type="number"
+                            id="muokkausKojuRotaatiokulma"
+                            step="5"
+                            value="0"
+                        >
+
+
+                        <button
+                            type="button"
+                            id="poistaKojunVarausButton"
+                            style="display: none;"
+                        >
+                            Poista varaus
+                        </button>
+
+
+                    </div>
+
+                </section>
+
+            </div>
+
+
+            <!-- Alueiden suunnittelunäkymä -->
+            <div id="alueNakyma" style="display: none;">
+
+                <h2>Alueiden hallinta</h2>
+
+                <hr>
+
+                <h3>Kartan näkyvyys</h3>
+
+                <label>
+                    <input type="checkbox" id="naytaKojut" checked>
+                    Näytä kojut
+                </label>
+
+                <label>
+                    <input type="checkbox" id="naytaParkit" checked>
+                    Näytä parkkipaikat
+                </label>
+
+                <hr>
+
+                <section id="alueLista">
+                    <h3>Suunnitellut alueet</h3>
+                </section>
+
+            </div>
 
         </div>
 
     </div>
-
-</div>
 
 
     
@@ -291,6 +394,25 @@
                 </button>
             </div>
         </form>
+    </dialog>
+
+    <!-- Tekstimerkinnän syöttöikkuna -->
+    <dialog id="tekstimerkintaDialog">
+
+        <h3 id="tekstimerkintaOtsikko">Lisää tekstimerkintä</h3>
+
+        <input
+            type="text"
+            id="tekstimerkintaInput"
+            placeholder="Kirjoita kartalle tuleva teksti"
+            maxlength="100"
+        >
+
+        <div class="dialog-buttons">
+            <button id="tekstimerkintaPeruuta">Peruuta</button>
+            <button id="tekstimerkintaTallenna">Lisää kartalle</button>
+        </div>
+
     </dialog>
 
     <!--leafletin js linkki-->

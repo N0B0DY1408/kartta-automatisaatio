@@ -113,6 +113,7 @@ async function loadPlan() {
         createMap(plan, varatutKojut);
         createStallList(varatutKojut);
         createParkingAreas(plan.parkit || []);
+        createTextAnnotations(plan.tekstimerkinnat || []);
 
         console.log("Kartta päivitettiin uudella suunnitelmalla.");
 
@@ -181,6 +182,20 @@ function createMap(plan, kojupaikat) {
             fillColor: "#3388ff",
             fillOpacity: 0.35
         }).addTo(map);
+
+        // Näytetään kojupaikan numero polygonin keskellä.
+        const numeroMerkki = L.marker(
+            L.latLngBounds(coordinates).getCenter(),
+            {
+                icon: L.divIcon({
+                    className: "koju-numero",
+                    html: `<div>${paikka.number}</div>`,
+                    iconSize: [32, 32],
+                    iconAnchor: [16, 16]
+                }),
+                interactive: false
+            }
+        ).addTo(map);
 
         stall.bindPopup(popupContent, {
             autoPan: false
@@ -303,6 +318,7 @@ function selectStall(id, moveMap) {
 }
 
 
+
 function createParkingAreas(parkit) {
 
     parkit.forEach(function (area) {
@@ -314,24 +330,61 @@ function createParkingAreas(parkit) {
             ];
         });
 
-        const parkingArea = L.polygon(coordinates, {
-            color: "#2673b8",
-            fillColor: "#398bd1",
+        // Valitaan pysäköintialueen värit tyypin mukaan.
+        let parkingStyle = {
+            color: "#3388ff",
+            fillColor: "#3388ff",
             fillOpacity: 0.25,
             weight: 2
-        }).addTo(map);
+        };
 
-        // Luodaan pysäköintialueen tiedot
+        if (area.type === "inva") {
+            parkingStyle = {
+                color: "#1769aa",
+                fillColor: "#2878c8",
+                fillOpacity: 0.25,
+                weight: 2
+            };
+        } else if (area.type === "ei_sallittu") {
+            parkingStyle = {
+                color: "#c62828",
+                fillColor: "#e53935",
+                fillOpacity: 0.25,
+                weight: 2
+            };
+        }
+
+        const parkingArea = L.polygon(
+            coordinates,
+            parkingStyle
+        ).addTo(map);
+
+        // Pysäköinti kielletty: näytetään vain ilmoitus.
+        if (area.type === "ei_sallittu") {
+
+            const popupContent = document.createElement("strong");
+            popupContent.textContent = "Pysäköinti kielletty";
+
+            parkingArea.bindPopup(popupContent, {
+                autoPan: false
+            });
+
+            return;
+        }
+
+        // Luodaan pysäköintialueen tiedot.
         const popupContent = document.createElement("div");
 
         const title = document.createElement("strong");
         title.textContent = area.name;
 
         const entrance = document.createElement("p");
-        entrance.textContent = "Sisäänkäynti: " + (area.entrance || "Ei määritetty");
+        entrance.textContent =
+            "Sisäänkäynti: " + (area.entrance || "Ei määritetty");
 
         const exit = document.createElement("p");
-        exit.textContent = "Uloskäynti: " + (area.exit || "Ei määritetty");
+        exit.textContent =
+            "Uloskäynti: " + (area.exit || "Ei määritetty");
 
         popupContent.append(title, entrance, exit);
 
@@ -339,6 +392,130 @@ function createParkingAreas(parkit) {
             autoPan: false
         });
 
+        // Lisätään invaparkin kuvake alueen keskelle.
+        if (area.type === "inva") {
+
+            const icon = L.marker(
+                parkingArea.getBounds().getCenter(),
+                {
+                    icon: L.divIcon({
+                        className: "parking-type-icon",
+                        html: "<div>♿</div>",
+                        iconSize: [32, 32],
+                        iconAnchor: [16, 16]
+                    }),
+                    interactive: false
+                }
+            ).addTo(map);
+
+        }
+
+        // Piirretään tallennettu ajosuunta, jos sellainen on.
+        if (
+            area.direction &&
+            Array.isArray(area.direction.points) &&
+            area.direction.points.length >= 2
+        ) {
+
+            const routePoints = area.direction.points.map(function (point) {
+                return [
+                    point.lat,
+                    point.lng
+                ];
+            });
+
+            L.polyline(routePoints, {
+                color: "#222222",
+                weight: 5,
+                opacity: 0.9
+            }).addTo(map);
+
+            // Lisätään ajosuuntanuoli reitin päätepisteeseen.
+            const arrow = luoAjosuunnanNuoli(routePoints).addTo(map);
+
+        }
+
+    });
+
+}
+
+// Näytetään suunnitelman tekstimerkinnät julkisella kartalla.
+function createTextAnnotations(annotations) {
+
+    if (!Array.isArray(annotations)) {
+        return;
+    }
+
+    annotations.forEach(function (annotation) {
+
+        const textElement = document.createElement("div");
+
+        textElement.textContent = annotation.teksti;
+
+        const textMarker = L.marker(
+            [annotation.lat, annotation.lng],
+            {
+                icon: L.divIcon({
+                    className: "kartta-tekstimerkinta",
+                    html: textElement,
+                    iconSize: null
+                }),
+                interactive: false,
+                keyboard: false
+            }
+        ).addTo(map);
+
+    });
+}
+
+// Luo ajosuuntanuolen reitin päätepisteeseen.
+function luoAjosuunnanNuoli(pisteet) {
+
+    const edellinen = pisteet[pisteet.length - 2];
+    const viimeinen = pisteet[pisteet.length - 1];
+
+    const keskileveysaste = (edellinen[0] + viimeinen[0]) / 2;
+
+    const deltaLat = viimeinen[0] - edellinen[0];
+
+    const deltaLng =
+        (viimeinen[1] - edellinen[1]) *
+        Math.cos(keskileveysaste * Math.PI / 180);
+
+    // Reitin suunta pohjoisesta myötäpäivään.
+    const suunta = Math.atan2(deltaLng, deltaLat);
+
+    // Muutetaan radiaanit asteiksi.
+    const kulma = suunta * 180 / Math.PI;
+
+    return L.marker(viimeinen, {
+        icon: L.divIcon({
+            className: "ajosuunta-nuoli",
+            html: `
+                <div style="
+                    width: 48px;
+                    height: 32px;
+                    transform: rotate(${kulma - 90}deg);
+                    transform-origin: center;
+                ">
+                    <svg viewBox="0 0 48 32"
+                         width="48"
+                         height="32"
+                         xmlns="http://www.w3.org/2000/svg">
+                        <path
+                            d="M2 10 H29 V2 L47 16 L29 30 V22 H2 Z"
+                            fill="#ffcc00"
+                            stroke="#222222"
+                            stroke-width="2.5"
+                            stroke-linejoin="round"
+                        />
+                    </svg>
+                </div>
+            `,
+            iconSize: [48, 32],
+            iconAnchor: [24, 16]
+        }),
+        interactive: false
     });
 }
 

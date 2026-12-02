@@ -79,11 +79,10 @@ function requestReservationSettings() {
 
 julkaiseKarttaNappi.addEventListener("click", async function () {
 
-    const valinta = document.getElementById("suunnitelmaValinta");
-    const suunnitelmanNimi = valinta.value;
+    const suunnitelmanNimi = currentPlanName;
 
     if (!suunnitelmanNimi) {
-        alert("Valitse ensin julkaistava suunnitelma.");
+        alert("Avaa ensin suunnitelma, jonka haluat julkaista.");
         return;
     }
 

@@ -55,6 +55,8 @@ function suunnitelmaData(planName) {
             name: area.name,
             entrance: area.entrance,
             exit: area.exit,
+            type: area.type || "tavallinen",
+            direction: area.direction || null,
 
             coordinates: corners.map(function (corner) {
                 return {
@@ -82,6 +84,14 @@ function suunnitelmaData(planName) {
         name: planName,
         kojupaikat: kojupaikkaData,
         parkit: parkkiData,
+        tekstimerkinnat: tekstimerkinnat.map(function (merkinta) {
+            return {
+                id: merkinta.id,
+                teksti: merkinta.teksti,
+                lat: merkinta.lat,
+                lng: merkinta.lng
+            };
+        }),
         alueet: Array.from(alueet.values()).map(function (area) {
 
             return {

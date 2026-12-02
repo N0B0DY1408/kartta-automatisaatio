@@ -1,5 +1,14 @@
 function clearCurrentPlan() {
 
+    // Poistetaan vanhat tekstimerkinnät kartalta.
+    tekstimerkinnat.forEach(function (merkinta) {
+        if (merkinta.layer) {
+            map.removeLayer(merkinta.layer);
+        }
+    });
+
+    tekstimerkinnat = [];
+
     for (const area of parkit.values()) {
         map.removeLayer(area.layer);
         area.element.remove();
@@ -47,6 +56,74 @@ function clearCurrentPlan() {
 
     kojupaikkaMaara = 1;
     parkingCounter = 1;
+}
+
+// Palauttaa tallennetut tekstimerkinnät kartalle.
+// Palauttaa tallennetut tekstimerkinnät kartalle.
+function palautaTekstimerkinnat(merkinnat) {
+
+    if (!Array.isArray(merkinnat)) {
+        return;
+    }
+
+    merkinnat.forEach(function (merkinta) {
+
+        const sijainti = L.latLng(
+            merkinta.lat,
+            merkinta.lng
+        );
+
+        const palautettuMerkinta = {
+            id: merkinta.id,
+            teksti: merkinta.teksti,
+            lat: merkinta.lat,
+            lng: merkinta.lng
+        };
+
+        const tekstielementti = luoTekstimerkinnanElementti(
+            palautettuMerkinta
+        );
+
+        const tekstikerros = L.marker(sijainti, {
+            icon: L.divIcon({
+                className: "kartta-tekstimerkinta",
+                html: tekstielementti,
+                iconSize: null
+            }),
+            draggable: true
+        }).addTo(map);
+
+        palautettuMerkinta.layer = tekstikerros;
+
+        // Kaksoisklikkaamalla avataan tekstin muokkaus.
+        tekstikerros.on("dblclick", function (event) {
+
+            L.DomEvent.stopPropagation(event);
+
+            muokattavaTekstimerkinta = merkinta;
+
+            tekstimerkintaOtsikko.textContent = "Muokkaa tekstimerkintää";
+            tekstimerkintaInput.value = merkinta.teksti;
+
+            tekstimerkintaDialog.showModal();
+
+            tekstimerkintaInput.focus();
+            tekstimerkintaInput.select();
+
+        });
+
+        tekstikerros.on("dragend", function () {
+
+            const uusiSijainti = tekstikerros.getLatLng();
+
+            palautettuMerkinta.lat = uusiSijainti.lat;
+            palautettuMerkinta.lng = uusiSijainti.lng;
+
+        });
+
+        tekstimerkinnat.push(palautettuMerkinta);
+
+    });
 }
 
 async function restorePlanFromDatabase(planName = currentPlanName) {
@@ -98,7 +175,8 @@ async function restorePlanFromDatabase(planName = currentPlanName) {
 
         localStorage.setItem("viimeksiAktiivinenSuunnitelma", currentPlanName);
 
-        // Palautetaan parkkialueet kartalle
+
+        // Palautetaan pysäköintialueet
         planData.parkit.forEach(function (area) {
 
             const corners = area.coordinates.map(function (corner) {
@@ -111,13 +189,21 @@ async function restorePlanFromDatabase(planName = currentPlanName) {
                 area.entrance,
                 area.exit,
                 null,
-                corners
+                corners,
+                area.type || "tavallinen"
             );
 
-            parkingCounter = Math.max(
-                parkingCounter,
-                area.number + 1
-            );
+            // Palautetaan tallennettu ajosuunta.
+            const tallennettuParkki = parkit.get(area.number);
+
+            if (tallennettuParkki) {
+                tallennettuParkki.direction = area.direction || null;
+            }
+
+            if (tallennettuParkki && tallennettuParkki.direction) {
+                piirraParkinAjosuunta(tallennettuParkki);
+            }
+
         });
 
         // Palautetaan suunnitelman alueet
@@ -164,6 +250,9 @@ async function restorePlanFromDatabase(planName = currentPlanName) {
 
         paivitaAlueidenKojupaikkaNumerot();
 
+        // Palautetaan tekstimerkinnät.
+        palautaTekstimerkinnat(planData.tekstimerkinnat);
+
         // Palautetaan kartan näkymä
         map.setView(
             [planData.map.center.lat, planData.map.center.lng],
@@ -201,6 +290,7 @@ const viimeksiAktiivinenSuunnitelma =
 if (viimeksiAktiivinenSuunnitelma) {
     restorePlanFromDatabase(viimeksiAktiivinenSuunnitelma);
 }
+
 
 async function restorePublishedPlan() {
 
@@ -257,7 +347,10 @@ async function restorePublishedPlan() {
             publishedReservations
         );
 
-        console.log("VARAUSLISTAN SISÄLTÖ:", JSON.stringify(publishedReservations, null, 2));
+        console.log(
+            "VARAUSLISTAN SISÄLTÖ:",
+            JSON.stringify(publishedReservations, null, 2)
+        );
 
         if (!planData) {
             throw new Error("Julkaistua suunnitelmaa ei löytynyt.");
@@ -305,13 +398,21 @@ async function restorePublishedPlan() {
                 area.entrance,
                 area.exit,
                 null,
-                corners
+                corners,
+                area.type || "tavallinen"
             );
 
-            parkingCounter = Math.max(
-                parkingCounter,
-                area.number + 1
-            );
+            // Palautetaan tallennettu ajosuunta
+            const tallennettuParkki = parkit.get(area.number);
+
+            if (tallennettuParkki) {
+                tallennettuParkki.direction = area.direction || null;
+            }
+
+            if (tallennettuParkki && tallennettuParkki.direction) {
+                piirraParkinAjosuunta(tallennettuParkki);
+            }
+
         });
 
         // Palautetaan alueet
@@ -329,7 +430,9 @@ async function restorePublishedPlan() {
                     area.vari,
                     koordinaatit
                 );
+
             });
+
         }
 
         // Palautetaan kojupaikat ja yhdistetään niiden varaukset
@@ -340,12 +443,12 @@ async function restorePublishedPlan() {
                 paikka.center.lng
             );
 
-            // Etsitään mahdollinen varaus kojupaikan tunnisteella.
+            // Etsitään mahdollinen varaus kojupaikan tunnisteella
             const varaus = publishedReservations.find(function (item) {
                 return item.stall_id === paikka.id;
             });
 
-            // Liitetään varaus kojupaikan tietoihin.
+            // Liitetään varaus kojupaikan tietoihin
             const kojupaikanData = {
                 ...paikka,
                 varaus: varaus || paikka.varaus || null
@@ -361,10 +464,14 @@ async function restorePublishedPlan() {
                 kojupaikkaMaara,
                 paikka.number + 1
             );
+
         });
 
         // Päivitetään alueiden kojupaikkanumerot
         paivitaAlueidenKojupaikkaNumerot();
+
+        // Palautetaan tekstimerkinnät.
+        palautaTekstimerkinnat(planData.tekstimerkinnat);
 
         // Palautetaan kartan näkymä
         map.setView(
@@ -382,6 +489,7 @@ async function restorePublishedPlan() {
         );
 
         console.log("Julkaistu suunnitelma palautettu kartalle:", planData);
+
         return true;
 
     } catch (error) {
@@ -401,8 +509,11 @@ async function restorePublishedPlan() {
     } finally {
 
         autosavePaused = false;
+
     }
+
 }
+
 
 // JULKAISTUN SUUNNITELMAN AVAAMINEN
 
@@ -432,3 +543,43 @@ avaaJulkaistuSuunnitelmaNappi.addEventListener("click", async function () {
 
     }
 });
+
+// Piirtää tallennetun ajosuunnan kartalle.
+function piirraParkinAjosuunta(parkki) {
+
+    if (
+        !parkki ||
+        !parkki.direction ||
+        !Array.isArray(parkki.direction.points) ||
+        parkki.direction.points.length < 2
+    ) {
+        return;
+    }
+
+    // Poistetaan mahdollinen aikaisempi reitti.
+    if (parkki.directionLayer) {
+        map.removeLayer(parkki.directionLayer);
+    }
+
+    const pisteet = parkki.direction.points.map(function (piste) {
+        return [piste.lat, piste.lng];
+    });
+
+    // Luodaan reittikerros.
+    const reittiLayer = L.layerGroup();
+
+    L.polyline(pisteet, {
+        color: "#222222",
+        weight: 5,
+        opacity: 0.9
+    }).addTo(reittiLayer);
+
+    // Lisätään sama rotaation huomioiva nuoli kuin piirtotilassa.
+    luoAjosuunnanNuoli(pisteet).addTo(reittiLayer);
+
+    parkki.directionLayer = reittiLayer;
+
+    if (naytaParkitKartalla) {
+        reittiLayer.addTo(map);
+    }
+}
