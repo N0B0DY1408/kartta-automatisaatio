@@ -21,12 +21,15 @@ let stalls = new Map();
 
 let stallElements = new Map();
 
+// Julkaistussa suunnitelmassa jo varatut myyntipaikat.
+let reservedStalls = new Set();
+
 // =================================
 // VARAUSKOODIN TARKISTAMINEN
 // =================================
 
 const workerUrl =
-    "https://kartta-julkaisupalvelu.tuikkamatias.workers.dev";
+"https://kartta-julkaisupalvelu.tuikkamatias.workers.dev";
 
 accessButton.addEventListener("click", async function () {
 
@@ -241,6 +244,44 @@ async function loadReservationPlan() {
 
         const plan = await response.json();
 
+        // Haetaan jo varatut myyntipaikat.
+        const reservationResponse = await fetch(
+            `${workerUrl}/reservation/public-list`,
+            { cache: "no-store" }
+        );
+
+        if (!reservationResponse.ok) {
+            throw new Error("Varaustietojen hakeminen epäonnistui.");
+        }
+
+        const reservationData = await reservationResponse.json();
+
+        // Tallennetaan varattujen myyntipaikkojen tunnisteet.
+        const reservedStallIds = new Set(
+            (reservationData.reservations || []).map(function (reservation) {
+                return reservation.stall_id;
+            })
+        );
+
+        // Haetaan varattujen myyntipaikkojen tiedot.
+        const reservationsResponse = await fetch(
+            `${workerUrl}/reservation/public-list`,
+            { cache: "no-store" }
+        );
+
+        if (!reservationsResponse.ok) {
+            throw new Error("Varattujen myyntipaikkojen hakeminen epäonnistui.");
+        }
+
+        const reservationsData = await reservationsResponse.json();
+
+        // Tallennetaan varattujen myyntipaikkojen tunnisteet.
+        reservedStalls = new Set(
+            (reservationsData.reservations || []).map(function (reservation) {
+                return reservation.stall_id;
+            })
+        );
+
         console.log("Suunnitelman lataamisen jälkeen:", document.getElementById("map"));
 
         if (!plan.map || !plan.map.center ||
@@ -248,8 +289,8 @@ async function loadReservationPlan() {
             throw new Error("Suunnitelman tiedot eivät ole oikeassa muodossa.");
         }
 
-        createReservationMap(plan);
-        createReservationStallList(plan.kojupaikat);
+        createReservationMap(plan, reservedStallIds);
+        createReservationStallList(plan.kojupaikat, reservedStallIds);
 
     } catch (error) {
 
@@ -266,7 +307,7 @@ async function loadReservationPlan() {
 // VARAUSKARTAN LUOMINEN
 // =================================
 
-function createReservationMap(plan) {
+function createReservationMap(plan, reservedStallIds) {
 
     console.log("Ennen map.remove:", document.getElementById("map"));
     console.log("Onko map olemassa:", map);
@@ -300,6 +341,10 @@ function createReservationMap(plan) {
 
     plan.kojupaikat.forEach(function (paikka) {
 
+        const isReserved = reservedStallIds.has(paikka.id);
+
+        const stallColor = isReserved ? "#d32f2f" : "#3388ff";
+
         const coordinates = paikka.coordinates.map(function (corner) {
             return [
                 corner.lat,
@@ -308,10 +353,10 @@ function createReservationMap(plan) {
         });
 
         const stall = L.polygon(coordinates, {
-            color: "#3388ff",
+            color: stallColor,
             weight: 2,
-            fillColor: "#3388ff",
-            fillOpacity: 0.35 
+            fillColor: stallColor,
+            fillOpacity: 0.35
         }).addTo(reservationMap);
 
         const popupContent = document.createElement("div");
@@ -325,9 +370,11 @@ function createReservationMap(plan) {
 
         stalls.set(paikka.id, stall);
 
-        stall.on("click", function () {
-            selectReservationStall(paikka.id);
-        });
+        if (!isReserved) {
+            stall.on("click", function () {
+                selectReservationStall(paikka.id);
+            });
+        }
 
     });
 
@@ -337,7 +384,7 @@ function createReservationMap(plan) {
 // KOJUPAIKKOJEN LISTA
 // =================================
 
-function createReservationStallList(kojupaikat) {
+function createReservationStallList(kojupaikat, reservedStallIds) {
 
     const list = document.getElementById("stallList");
 
@@ -350,6 +397,12 @@ function createReservationStallList(kojupaikat) {
         const kojuDiv = document.createElement("div");
         kojuDiv.className = "koju";
 
+        const isReserved = reservedStallIds.has(paikka.id);
+
+        if (isReserved) {
+            kojuDiv.classList.add("koju-varattu");
+        }
+
         const title = document.createElement("h3");
         title.textContent = `Kojupaikka #${paikka.number}`;
 
@@ -357,9 +410,11 @@ function createReservationStallList(kojupaikat) {
 
         stallElements.set(paikka.id, kojuDiv);
 
-        kojuDiv.addEventListener("click", function () {
-            selectReservationStall(paikka.id);
-        });
+        if (!isReserved) {
+            kojuDiv.addEventListener("click", function () {
+                selectReservationStall(paikka.id);
+            });
+        }
 
         list.appendChild(kojuDiv);
 

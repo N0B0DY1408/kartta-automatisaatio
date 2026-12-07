@@ -180,3 +180,12 @@ button:hover {
     margin: 0;
     font-size: 15px;
 }
+
+/* Varattu myyntipaikka varausnäkymässä */
+.koju-varattu {
+    background-color: #ffebee;
+    border: 1px solid #d32f2f;
+    color: #b71c1c;
+    cursor: not-allowed;
+    opacity: 0.85;
+}

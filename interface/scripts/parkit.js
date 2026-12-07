@@ -31,10 +31,13 @@ function luoparkki(number, name, entrance, exit, layer = null, corners = null, t
     // Parkkityypin kuvake.
     let parkingIcon = null;
 
-    if (type === "inva" || type === "ei_sallittu") {
+    const iconContent =
+        type === "inva" ? "♿" :
+        type === "ei_sallittu" ? "✕" :
+        type === "tavallinen" ? "P" :
+        null;
 
-        const iconContent = type === "inva" ? "♿" : "✕";
-
+    if (iconContent) {
         parkingIcon = L.marker(layer.getBounds().getCenter(), {
             icon: L.divIcon({
                 className: "parking-type-icon",
@@ -44,7 +47,6 @@ function luoparkki(number, name, entrance, exit, layer = null, corners = null, t
             }),
             interactive: false
         });
-
     }
 
     if (naytaParkitKartalla) {

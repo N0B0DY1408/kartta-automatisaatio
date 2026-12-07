@@ -74,7 +74,7 @@
             <div id="muokkausTilanValinta">
 
                 <div class="muokkausTilanNimet">
-                    <span>Kojut</span>
+                    <span>myyntipaikat</span>
                     <span>Parkit</span>
                     <span>Alueet</span>
                 </div>
@@ -108,12 +108,17 @@
 
                 <!-- Kojut-näkymän painikkeet -->
                 <div id="kojuToiminnot">
+                    <p class="toiminto-ohje">
+                        Lisää tapahtuman myyntipaikat kartalle. Jokainen myyntipaikka
+                        on oma varattava paikkansa.
+                    </p>
+
                     <button id="lisaaKojupaikkaButton">
-                        + Lisää kojupaikka
+                        + Lisää myyntipaikka kartalle
                     </button>
 
                     <span id="kojuLisaysTila" style="display: none;">
-                        Lisääminen käynnissä – klikkaa karttaa
+                        Klikkaa kartalta kohtaa, johon haluat sijoittaa myyntipaikan.
                     </span>
                 </div>
 
@@ -136,7 +141,14 @@
                 <div id="alueToiminnot" style="display: none;">
                     <button id="alueidenPiirto">Piirrä alueita</button>
 
-                    <button id="tekstimerkinnanLisays">Lisää tekstimerkintä</button>
+                    <p class="toiminto-ohje">
+                        Lisää kartalle otsikoita ja huomautuksia, kuten alueiden nimiä
+                        tai opasteita. Tekstimerkinnät eivät ole varattavia myyntipaikkoja.
+                    </p>
+
+                    <button id="tekstimerkinnanLisays">
+                        + Lisää kartan tekstimerkintä
+                    </button>
 
                     <span id="alueLisaysTila" style="display: none;">
                         Alueiden piirtäminen käynnissä – klikkaa karttaa
@@ -186,7 +198,7 @@
                 <input type="text" placeholder="Hae..." id="haku">
 
                 <section id="markers">
-                    <h2>Kojujen hallinta</h2>
+                    <h2>myyntipaikkojen hallinta</h2>
 
                     <div id="kojuAlueRyhmaContainer"></div>
 
@@ -275,7 +287,7 @@
 
                 <label>
                     <input type="checkbox" id="naytaKojut" checked>
-                    Näytä kojut
+                    Näytä myyntipaikat
                 </label>
 
                 <label>
