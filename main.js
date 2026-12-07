@@ -1,4 +1,11 @@
-const { app, BrowserWindow, ipcMain, dialog, shell } = require("electron");
+const {
+    app,
+    BrowserWindow,
+    ipcMain,
+    dialog,
+    shell,
+    safeStorage
+} = require("electron");
 const path = require("path");
 const fs = require("fs/promises");
 const { spawn } = require("child_process");
@@ -14,6 +21,43 @@ const publicViewFolder = path.join(appDataFolder, "public-view");
 
 const plansFolder = path.join(appDataFolder, "Suunnitelmat");
 const backupFolder = path.join(appDataFolder, "varmuuskopiot");
+
+// Julkaisukoodin suojattu tallennustiedosto.
+const publishCodeFile = path.join(
+    appDataFolder,
+    "publish-code.enc"
+);
+
+// Tallennetaan julkaisukoodi suojattuna.
+async function savePublishCode(code) {
+
+    if (!safeStorage.isEncryptionAvailable()) {
+        throw new Error("Suojattu tallennus ei ole käytettävissä.");
+    }
+
+    const encryptedCode = safeStorage.encryptString(code);
+
+    await fs.writeFile(publishCodeFile, encryptedCode);
+}
+
+// Luetaan tallennettu julkaisukoodi.
+async function loadPublishCode() {
+
+    if (!safeStorage.isEncryptionAvailable()) {
+        throw new Error("Suojattu tallennus ei ole käytettävissä.");
+    }
+
+    try {
+        const encryptedCode = await fs.readFile(publishCodeFile);
+        return safeStorage.decryptString(encryptedCode);
+    } catch (error) {
+        if (error.code === "ENOENT") {
+            return null;
+        }
+
+        throw error;
+    }
+}
 
 let mainWindow = null;
 
@@ -321,6 +365,9 @@ ipcMain.handle("publish-plan", async function (
             throw new Error("Julkaisukoodi puuttuu.");
         }
 
+        // Tallennetaan julkaisukoodi suojattuna automaattista varaushakua varten.
+        await savePublishCode(publishCode.trim());
+
         // Luetaan suunnitelma käyttäjän omasta AppData-kansiosta
         const filePath = getPlanPath(safeName);
         const jsonData = await fs.readFile(filePath, "utf8");
@@ -452,12 +499,16 @@ ipcMain.handle("get-published-plan", async function () {
 // HAETAAN JULKAISTUN SUUNNITELMAN VARAUKSET
 ipcMain.handle("get-published-reservations", async function (event, publishCode) {
 
-    if (
-        typeof publishCode !== "string" ||
-        !publishCode.trim()
-    ) {
-        throw new Error("Julkaisukoodi puuttuu.");
+    // Käytetään annettua koodia tai luetaan tallennettu koodi.
+    if (typeof publishCode !== "string" || !publishCode.trim()) {
+        publishCode = await loadPublishCode();
     }
+
+    if (!publishCode) {
+        throw new Error("Julkaisukoodia ei löydy.");
+    }
+
+    publishCode = publishCode.trim();
 
     try {
 

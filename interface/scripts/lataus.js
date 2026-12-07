@@ -166,6 +166,37 @@ async function restorePlanFromDatabase(planName = currentPlanName) {
             throw new Error("Suunnitelman tiedot ovat virheellisessä muodossa.");
         }
 
+        // Haetaan ajantasaiset varaukset Cloudflare Workerilta.
+        let publishedReservations = [];
+
+        try {
+
+            const reservationResult =
+                await window.planStorage.getPublishedReservations();
+
+            if (
+                !reservationResult ||
+                reservationResult.success !== true ||
+                !Array.isArray(reservationResult.reservations)
+            ) {
+                throw new Error("Varauslistan vastauksessa oli virhe.");
+            }
+
+            publishedReservations = reservationResult.reservations;
+
+            console.log(
+                "Ajantasaiset varaukset haettu:",
+                publishedReservations.length
+            );
+
+        } catch (error) {
+
+            console.warn(
+                "Varausten automaattinen päivitys epäonnistui. Käytetään paikallisia tietoja:",
+                error
+            );
+        }
+
         // Tyhjennetään vanha kartta vasta onnistuneen tarkistuksen jälkeen
         clearCurrentPlan();
 
@@ -234,10 +265,22 @@ async function restorePlanFromDatabase(planName = currentPlanName) {
                     paikka.center.lng
                 );
 
+                // Etsitään myyntipaikan ajantasainen varaus.
+                const varaus = publishedReservations.find(function (item) {
+                    return item.stall_id === paikka.id;
+                });
+
+                // Yhdistetään ajantasainen varaus paikallisiin tietoihin.
+                const paivitettyPaikka = {
+                    ...paikka,
+                    varaus: varaus || null,
+                    status: varaus ? varaus.status : "available"
+                };
+
                 luoKojupaikka(
                     paikka.number,
                     keskipiste,
-                    paikka
+                    paivitettyPaikka
                 );
 
                 kojupaikkaMaara = Math.max(

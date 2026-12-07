@@ -329,9 +329,6 @@ function valitseKojupaikka(paikkaData, event = null) {
         kojupaikanSiirtoKaynnissa = true;
     }
 
-    // Piilotetaan muokkaustiedot tavallisen valinnan aikana.
-    valitunKojupaikanTiedot.style.display = "none";
-
     // Korostetaan kartalla valittu kojupaikka.
     paikkaData.layer.setStyle({
         color: "#ffcc00",
@@ -534,16 +531,31 @@ function luoKojupaikanKortti(paikkaData) {
 
     muokkaaButton.addEventListener("click", function (event) {
 
+        console.log("Muokkaa-painiketta painettiin", paikkaData);
+
         event.stopPropagation();
 
         valitseKojupaikka(paikkaData);
 
+        console.log("Myyntipaikan valinta onnistui");
+
+        document.getElementById("kojupaikkaMuokkausSisalto").style.display = "block";
+
         valitunKojupaikanTiedot.style.display = "block";
+
+        console.log("Muokkausnäkymän avaaminen onnistui");
 
         muokkausKojuNumero.textContent = paikkaData.number;
         muokkausKojuLeveys.value = paikkaData.width;
         muokkausKojuKorkeus.value = paikkaData.height;
         muokkausKojuRotaatiokulma.value = paikkaData.rotation;
+
+        console.log("Muokkauskentät asetettu:", {
+            number: paikkaData.number,
+            width: paikkaData.width,
+            height: paikkaData.height,
+            rotation: paikkaData.rotation
+        });
 
         // Näytetään varauksen poistopainike vain varatulle kojupaikalle.
         const varausButton = document.getElementById(
@@ -555,6 +567,24 @@ function luoKojupaikanKortti(paikkaData) {
             ["reserved", "paid"].includes(paikkaData.varaus.status)
                 ? "block"
                 : "none";
+
+        console.log("Varauspainikkeen käsittely valmis");
+
+        let elementti = document.getElementById("valitunKojupaikanTiedot");
+
+        while (elementti) {
+            const tyyli = getComputedStyle(elementti);
+            const koko = elementti.getBoundingClientRect();
+
+            console.log(elementti.id || elementti.tagName, {
+                display: tyyli.display,
+                width: koko.width,
+                height: koko.height,
+                overflow: tyyli.overflow
+            });
+
+            elementti = elementti.parentElement;
+        }
 
     });
 
@@ -622,6 +652,13 @@ function luoKojupaikanKortti(paikkaData) {
         paivitaAlueidenKojupaikkaNumerot();
 
         scheduleAutosave();
+
+        console.log(
+            "Muokkausnäkymän lopullinen display:",
+            document.getElementById("valitunKojupaikanTiedot").style.display,
+            "Näkyykö näkymä:",
+            document.getElementById("valitunKojupaikanTiedot").getBoundingClientRect()
+        );
     });
 
 }

@@ -55,7 +55,7 @@ contextBridge.exposeInMainWorld("planStorage", {
     getPublishedReservations: function (publishCode) {
         return ipcRenderer.invoke(
             "get-published-reservations",
-            publishCode
+            publishCode || null
         );
     },
 
