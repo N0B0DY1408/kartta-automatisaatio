@@ -413,33 +413,141 @@ function createParkingAreas(parkit) {
 
         }
 
-        // Piirretään tallennettu ajosuunta, jos sellainen on.
-        if (
-            area.direction &&
-            Array.isArray(area.direction.points) &&
-            area.direction.points.length >= 2
-        ) {
-
-            const routePoints = area.direction.points.map(function (point) {
-                return [
-                    point.lat,
-                    point.lng
-                ];
-            });
-
-            L.polyline(routePoints, {
-                color: "#222222",
-                weight: 5,
-                opacity: 0.9
-            }).addTo(map);
-
-            // Lisätään ajosuuntanuoli reitin päätepisteeseen.
-            const arrow = luoAjosuunnanNuoli(routePoints).addTo(map);
-
-        }
+        // Piirretään tallennetut sisään- ja ulosajoreitit.
+        piirraJulkinenAjosuunta(area);
 
     });
 
+}
+
+// Piirretään julkisen kartan sisään- ja ulosajoreitit.
+function piirraJulkinenAjosuunta(area) {
+
+    if (!area || !area.direction) {
+        return;
+    }
+
+    function piirraReitti(reitti, vari) {
+
+        if (
+            !reitti ||
+            !Array.isArray(reitti.points) ||
+            reitti.points.length < 2
+        ) {
+            return;
+        }
+
+        const pisteet = reitti.points.map(function (piste) {
+            return L.latLng(piste.lat, piste.lng);
+        });
+
+        // Piirretään reittiviiva.
+        L.polyline(pisteet, {
+            color: vari,
+            weight: 5,
+            opacity: 0.9
+        }).addTo(map);
+
+        // Lasketaan reitin kokonaispituus metreinä.
+        const segmentit = [];
+        let reitinPituus = 0;
+
+        for (let i = 1; i < pisteet.length; i++) {
+
+            const pituus = pisteet[i - 1].distanceTo(pisteet[i]);
+
+            segmentit.push({
+                alku: pisteet[i - 1],
+                loppu: pisteet[i],
+                pituus: pituus
+            });
+
+            reitinPituus += pituus;
+        }
+
+        // Lisätään noin yksi nuoli jokaista 30 metriä kohden.
+        const nuolienMaara = Math.max(
+            1,
+            Math.floor(reitinPituus / 30)
+        );
+
+        // Sijoitetaan nuolet tasaisesti koko reitin varrelle.
+        for (let i = 1; i <= nuolienMaara; i++) {
+
+            const kohdeEtaisyys =
+                reitinPituus * i / (nuolienMaara + 1);
+
+            let kuljettuMatka = 0;
+
+            for (const segmentti of segmentit) {
+
+                if (
+                    kuljettuMatka + segmentti.pituus >= kohdeEtaisyys
+                ) {
+
+                    const osuus =
+                        (kohdeEtaisyys - kuljettuMatka) /
+                        segmentti.pituus;
+
+                    const nuolenPiste = L.latLng(
+                        segmentti.alku.lat +
+                            (segmentti.loppu.lat - segmentti.alku.lat) * osuus,
+
+                        segmentti.alku.lng +
+                            (segmentti.loppu.lng - segmentti.alku.lng) * osuus
+                    );
+
+                    const nuoli = luoAjosuunnanNuoli([
+                        segmentti.alku,
+                        nuolenPiste
+                    ]);
+
+                    const nuolenHtml = nuoli.options.icon.options.html
+                        .replace("#ffcc00", vari);
+
+                    nuoli.setIcon(L.divIcon({
+                        className: "ajosuunta-nuoli",
+                        html: nuolenHtml,
+                        iconSize: [48, 32],
+                        iconAnchor: [24, 16]
+                    }));
+
+                    nuoli.addTo(map);
+
+                    break;
+                }
+
+                kuljettuMatka += segmentti.pituus;
+            }
+        }
+    }
+
+    // Uusi tallennusmuoto.
+    if (
+        area.direction.entrance ||
+        area.direction.exit
+    ) {
+
+        // Vihreä sisäänajo.
+        piirraReitti(
+            area.direction.entrance,
+            "#16a34a"
+        );
+
+        // Punainen ulosajo.
+        piirraReitti(
+            area.direction.exit,
+            "#dc2626"
+        );
+
+    } else if (Array.isArray(area.direction.points)) {
+
+        // Vanhojen suunnitelmien yhteensopivuus.
+        piirraReitti(
+            area.direction,
+            "#16a34a"
+        );
+    }
 }
 
 // Näytetään suunnitelman tekstimerkinnät julkisella kartalla.

@@ -56,7 +56,10 @@ function suunnitelmaData(planName) {
             entrance: area.entrance,
             exit: area.exit,
             type: area.type || "tavallinen",
-            direction: area.direction || null,
+            direction: {
+                entrance: area.direction?.entrance || null,
+                exit: area.direction?.exit || null
+            },
 
             coordinates: corners.map(function (corner) {
                 return {

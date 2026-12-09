@@ -445,11 +445,30 @@ async function restorePublishedPlan() {
                 area.type || "tavallinen"
             );
 
-            // Palautetaan tallennettu ajosuunta
+            // Palautetaan tallennetut sisään- ja ulosajoreitit.
             const tallennettuParkki = parkit.get(area.number);
 
             if (tallennettuParkki) {
-                tallennettuParkki.direction = area.direction || null;
+
+                // Uusi tallennusmuoto.
+                if (
+                    area.direction &&
+                    (area.direction.entrance || area.direction.exit)
+                ) {
+                    tallennettuParkki.direction = {
+                        entrance: area.direction.entrance || null,
+                        exit: area.direction.exit || null
+                    };
+
+                } else {
+                    // Vanhan tallennusmuodon yhteensopivuus.
+                    tallennettuParkki.direction = {
+                        entrance: area.direction?.points
+                            ? area.direction
+                            : null,
+                        exit: null
+                    };
+                }
             }
 
             if (tallennettuParkki && tallennettuParkki.direction) {
@@ -587,38 +606,100 @@ avaaJulkaistuSuunnitelmaNappi.addEventListener("click", async function () {
     }
 });
 
-// Piirtää tallennetun ajosuunnan kartalle.
+
+// Piirtää tallennetut sisään- ja ulosajoreitit kartalle.
 function piirraParkinAjosuunta(parkki) {
 
-    if (
-        !parkki ||
-        !parkki.direction ||
-        !Array.isArray(parkki.direction.points) ||
-        parkki.direction.points.length < 2
-    ) {
+    if (!parkki || !parkki.direction) {
         return;
     }
 
-    // Poistetaan mahdollinen aikaisempi reitti.
+    // Poistetaan mahdolliset aikaisemmat reitit.
     if (parkki.directionLayer) {
         map.removeLayer(parkki.directionLayer);
     }
 
-    const pisteet = parkki.direction.points.map(function (piste) {
-        return [piste.lat, piste.lng];
-    });
-
-    // Luodaan reittikerros.
     const reittiLayer = L.layerGroup();
 
-    L.polyline(pisteet, {
-        color: "#222222",
-        weight: 5,
-        opacity: 0.9
-    }).addTo(reittiLayer);
+    // Piirtää yhden reitin ja sen suuntanuolet.
+    function piirraReitti(reitti, vari) {
 
-    // Lisätään sama rotaation huomioiva nuoli kuin piirtotilassa.
-    luoAjosuunnanNuoli(pisteet).addTo(reittiLayer);
+        if (
+            !reitti ||
+            !Array.isArray(reitti.points) ||
+            reitti.points.length < 2
+        ) {
+            return;
+        }
+
+        const pisteet = reitti.points.map(function (piste) {
+            return [piste.lat, piste.lng];
+        });
+
+        // Piirretään reittiviiva.
+        L.polyline(pisteet, {
+            color: vari,
+            weight: 5,
+            opacity: 0.9
+        }).addTo(reittiLayer);
+
+        // Nuolten määrä reitin pituuden perusteella.
+        // Noin yksi nuoli jokaista 30 metriä kohden.
+        const reitinPituus = L.polyline(pisteet).getLatLngs()
+            .reduce(function (summa, piste, indeksi, kaikki) {
+
+                if (indeksi === 0) return summa;
+
+                return summa + kaikki[indeksi - 1].distanceTo(piste);
+
+            }, 0);
+
+        const nuolienMaara = Math.max(
+            1,
+            Math.floor(reitinPituus / 30)
+        );
+
+        
+        for (let i = 1; i <= nuolienMaara; i++) {
+
+            const indeksi = Math.round(
+                i * (pisteet.length - 1) / nuolienMaara
+            );
+
+            // Käytetään nuolen suunnan laskennassa juuri kyseistä osuutta.
+            const alkuIndeksi = Math.max(0, indeksi - 1);
+
+            const nuoli = luoAjosuunnanNuoli([
+                pisteet[alkuIndeksi],
+                pisteet[indeksi]
+            ]);
+
+            const nuolenElementti = nuoli.options.icon.options.html
+                .replace("#ffcc00", vari);
+
+            nuoli.setIcon(L.divIcon({
+                className: "ajosuunta-nuoli",
+                html: nuolenElementti,
+                iconSize: [48, 32],
+                iconAnchor: [24, 16]
+            }));
+
+            nuoli.addTo(reittiLayer);
+        }
+
+    }
+
+    // Vihreä sisäänajoreitti.
+    piirraReitti(
+        parkki.direction.entrance,
+        "#16a34a"
+    );
+
+    // Punainen ulosajoreitti.
+    piirraReitti(
+        parkki.direction.exit,
+        "#dc2626"
+    );
 
     parkki.directionLayer = reittiLayer;
 

@@ -2,6 +2,7 @@
 let aktiivinenAjosuuntaParkki = null;
 let ajosuunnanVaihe = null;
 let ajosuunnanPisteet = [];
+let ajosuunnanVaiheReitti = null;
 
 function luoparkki(number, name, entrance, exit, layer = null, corners = null, type = "tavallinen") {
 
@@ -247,21 +248,19 @@ function luoparkki(number, name, entrance, exit, layer = null, corners = null, t
 
     directionButton.addEventListener("click", function () {
 
-        // Jos tämän parkkialueen reitin piirtäminen on jo käynnissä,
-        // päätetään reitin piirtäminen.
+        // Päätetään parhaillaan piirrettävä reitti.
         if (
             aktiivinenAjosuuntaParkki === areaData &&
             ajosuunnanVaihe === "piirto"
         ) {
 
-            // Reitissä täytyy olla vähintään kaksi pistettä.
             if (ajosuunnanPisteet.length < 2) {
                 alert("Lisää reitille vähintään kaksi pistettä.");
                 return;
             }
 
-            // Tallennetaan reitin pisteet.
-            areaData.direction = {
+            // Muodostetaan tallennettava reitti.
+            const uusiReitti = {
                 points: ajosuunnanPisteet.map(function (piste) {
                     return {
                         lat: piste.lat,
@@ -270,48 +269,81 @@ function luoparkki(number, name, entrance, exit, layer = null, corners = null, t
                 })
             };
 
+            // Tallennetaan ensin sisäänajoreitti.
+            if (ajosuunnanVaiheReitti === "sisaan") {
+
+                areaData.direction = areaData.direction || {};
+                areaData.direction.entrance = uusiReitti;
+
+                ajosuunnanVaiheReitti = "ulos";
+
+                ajosuunnanPisteet = [];
+
+                if (areaData.directionLayer) {
+                    map.removeLayer(areaData.directionLayer);
+                    areaData.directionLayer = null;
+                }
+
+                directionButton.textContent = "Valmis";
+
+                alert(
+                    "Sisäänajoreitti tallennettu!\n\n" +
+                    "Merkitse nyt ulosajoreitti kartalle ja paina Valmis."
+                );
+
+                return;
+            }
+
+            // Tallennetaan ulosajoreitti.
+            if (ajosuunnanVaiheReitti === "ulos") {
+
+                areaData.direction = areaData.direction || {};
+                areaData.direction.exit = uusiReitti;
+            }
+
             // Lopetetaan piirtotila.
             aktiivinenAjosuuntaParkki = null;
             ajosuunnanVaihe = null;
+            ajosuunnanVaiheReitti = null;
             ajosuunnanPisteet = [];
 
-            // Palautetaan parkkialueen popup.
             areaData.layer.bindPopup(areaData.popupContent);
 
-            // Palautetaan painikkeen alkuperäinen teksti.
             directionButton.textContent = "Määritä ajosuunta";
+
+            // Piirretään molemmat tallennetut reitit.
+            piirraParkinAjosuunta(areaData);
 
             scheduleAutosave();
 
-            console.log("Ajosuunta tallennettu:", areaData.direction);
-
-            alert("Ajosuunta tallennettu!");
+            alert("Sisään- ja ulosajoreitit tallennettu!");
 
             return;
         }
 
-        // Aloitetaan uuden ajosuunnan piirtäminen.
+        // Aloitetaan sisäänajoreitin piirtäminen.
         aktiivinenAjosuuntaParkki = areaData;
         ajosuunnanVaihe = "piirto";
+        ajosuunnanVaiheReitti = "sisaan";
         ajosuunnanPisteet = [];
 
-        // Poistetaan mahdollinen vanha reitti kartalta.
         if (areaData.directionLayer) {
             map.removeLayer(areaData.directionLayer);
             areaData.directionLayer = null;
         }
 
-        // Suljetaan parkkialueen popup ja poistetaan se käytöstä.
         areaData.layer.closePopup();
         areaData.layer.unbindPopup();
 
         directionButton.textContent = "Valmis";
 
-        console.log("Ajosuunnan piirtäminen aloitettu:", areaData.number);
-
-        alert("Klikkaa kartalta ajoreitin pisteitä. Päätä piirtäminen Valmis-painikkeella.");
+        alert(
+            "Merkitse ensin sisäänajoreitti kartalle.\n\n" +
+            "Kun reitti on valmis, paina Valmis."
+        );
 
     });
+
 
 
     const deleteButton = document.createElement("button");
@@ -441,9 +473,9 @@ document.getElementById("lisaaEiSallittuParkkiButton")
     });
 
 // Parkkialueen ajosuunnan reitin piirtäminen kartalta.
+
 map.on("click", function (event) {
 
-    // Reitin piirtämisen pitää olla käynnissä.
     if (!aktiivinenAjosuuntaParkki || ajosuunnanVaihe !== "piirto") {
         return;
     }
@@ -458,31 +490,64 @@ map.on("click", function (event) {
         return [piste.lat, piste.lng];
     });
 
+    const vari = ajosuunnanVaiheReitti === "sisaan"
+        ? "#16a34a"
+        : "#dc2626";
+
     // Poistetaan edellinen esikatselu.
     if (aktiivinenAjosuuntaParkki.directionLayer) {
-        map.removeLayer(aktiivinenAjosuuntaParkki.directionLayer);
+        map.removeLayer(
+            aktiivinenAjosuuntaParkki.directionLayer
+        );
     }
 
-    // Luodaan uusi reitin esikatselu.
     const reittiLayer = L.layerGroup();
 
+    // Piirretään reittiviiva, kun pisteitä on vähintään kaksi.
     if (pisteet.length >= 2) {
+
         L.polyline(pisteet, {
-            color: "#222222",
+            color: vari,
             weight: 5,
             opacity: 0.9
         }).addTo(reittiLayer);
+
+        // Lisätään useita nuolia reitin varrelle.
+        const nuolienMaara = Math.min(
+            pisteet.length - 1,
+            Math.max(1, Math.floor(pisteet.length / 2))
+        );
+
+        for (let i = 1; i <= nuolienMaara; i++) {
+
+            const indeksi = Math.round(
+                i * (pisteet.length - 1) / nuolienMaara
+            );
+
+            const nuoli = luoAjosuunnanNuoli(
+                pisteet.slice(0, indeksi + 1)
+            );
+
+            const nuolenHtml = nuoli.options.icon.options.html
+                .replace("#ffcc00", vari);
+
+            nuoli.setIcon(L.divIcon({
+                className: "ajosuunta-nuoli",
+                html: nuolenHtml,
+                iconSize: [48, 32],
+                iconAnchor: [24, 16]
+            }));
+
+            nuoli.addTo(reittiLayer);
+        }
     }
-
-    // Näytetään nuolenkärki viimeisessä pisteessä.
-    const viimeinenPiste = pisteet[pisteet.length - 1];
-
-    luoAjosuunnanNuoli(pisteet).addTo(reittiLayer);
 
     reittiLayer.addTo(map);
 
     aktiivinenAjosuuntaParkki.directionLayer = reittiLayer;
 
-    console.log("Ajosuunnan reittipisteet:", ajosuunnanPisteet);
-
+    console.log(
+        "Ajosuunnan reittipisteet:",
+        ajosuunnanPisteet
+    );
 });
