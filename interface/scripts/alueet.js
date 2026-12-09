@@ -317,6 +317,15 @@ function paivitaKojupaikanAlue(paikkaData) {
             fillColor: "#3388ff"
         });
     }
+
+    // Päivitetään kartalla näkyvä merkintä alueen kirjaimella.
+    paikkaData.numeroMerkki.setIcon(L.divIcon({
+        className: "koju-numero",
+        html: `<div>${paikkaData.alueTunnus || ""}</div>`,
+        iconSize: [32, 32],
+        iconAnchor: [16, 16]
+    }));
+
     // Päivitetään kojupaikan kortin sijainti oikeaan ryhmään.
     siirraKojupaikkaOikeaanRyhmään(paikkaData);
 }

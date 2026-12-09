@@ -498,8 +498,8 @@ function piirraJulkinenAjosuunta(area) {
                     );
 
                     const nuoli = luoAjosuunnanNuoli([
-                        segmentti.alku,
-                        nuolenPiste
+                        [segmentti.alku.lat, segmentti.alku.lng],
+                        [nuolenPiste.lat, nuolenPiste.lng]
                     ]);
 
                     const nuolenHtml = nuoli.options.icon.options.html

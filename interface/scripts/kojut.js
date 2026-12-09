@@ -67,7 +67,7 @@ function luoKojupaikka(number, keskipiste, palautettuData = null) {
         {
             icon: L.divIcon({
                 className: "koju-numero",
-                html: `<div>${number}</div>`,
+                html: `<div>${palautettuData?.alueTunnus || ""}</div>`,
                 iconSize: [32, 32],
                 iconAnchor: [16, 16]
             }),

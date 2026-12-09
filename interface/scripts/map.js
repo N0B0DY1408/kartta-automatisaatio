@@ -404,27 +404,47 @@ map.on("pm:create", function (event) {
 
     // Jos alueiden piirtotila on päällä,
     // käsitellään piirretty muoto alueena.
-   if (alueidenPiirtoKaynnissa) {
+    if (alueidenPiirtoKaynnissa) {
 
-        // Etsitään seuraava vapaa alueen tunniste.
-        while (alueet.has(`alue-${alueCounter}`)) {
-            alueCounter++;
-        }
-
-        const kirjain = String.fromCharCode(64 + alueCounter);
         const id = `alue-${alueCounter}`;
 
         const koordinaatit = layer.getLatLngs()[0];
 
-        luoAlue(
-            id,
-            kirjain,
-            "#2878C8",
-            koordinaatit,
-            layer
-        );
+        const dialog = document.getElementById("alueenTunnusDialog");
+        const input = document.getElementById("alueenTunnusInput");
+        const tallenna = document.getElementById("alueenTunnusTallenna");
+        const peruuta = document.getElementById("alueenTunnusPeruuta");
 
-        alueCounter++;
+        input.value = "";
+
+        dialog.showModal();
+
+        tallenna.onclick = function () {
+
+            const kirjain = input.value.trim().toUpperCase();
+
+            if (!kirjain) {
+                input.focus();
+                return;
+            }
+
+            luoAlue(
+                id,
+                kirjain,
+                "#2878C8",
+                koordinaatit,
+                layer
+            );
+
+            alueCounter++;
+
+            dialog.close();
+        };
+
+        peruuta.onclick = function () {
+            dialog.close();
+            map.removeLayer(layer);
+        };
 
         return;
     }

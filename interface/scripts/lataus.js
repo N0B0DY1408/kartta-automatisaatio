@@ -19,6 +19,11 @@ function clearCurrentPlan() {
 
         map.removeLayer(paikka.layer);
 
+        // Poistetaan myös kojupaikan kirjainmerkintä.
+        if (paikka.numeroMerkki) {
+            map.removeLayer(paikka.numeroMerkki);
+        }
+
         if (paikka.element) {
             paikka.element.remove();
         }
@@ -492,7 +497,6 @@ async function restorePublishedPlan() {
                     area.vari,
                     koordinaatit
                 );
-
             });
 
         }
