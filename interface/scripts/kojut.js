@@ -570,6 +570,17 @@ function luoKojupaikanKortti(paikkaData) {
 
         console.log("Varauspainikkeen käsittely valmis");
 
+                // Näytetään uuden varauksen lomake vain vapaalle myyntipaikalle.
+                const uusiVarausLomake = document.getElementById(
+                    "uusiVarausLomake"
+                );
+
+                uusiVarausLomake.style.display =
+                    !paikkaData.varaus ||
+                    !["reserved", "paid"].includes(paikkaData.varaus.status)
+                        ? "block"
+                        : "none";
+
         let elementti = document.getElementById("valitunKojupaikanTiedot");
 
         while (elementti) {
@@ -664,9 +675,124 @@ function luoKojupaikanKortti(paikkaData) {
 }
 
 
+// TALLENNETAAN UUSI VARAUS
+document.getElementById("tallennaUusiVarausButton")
+.addEventListener("click", async function () {
+
+    if (!valittuKojupaikka) {
+        alert("Valitse ensin myyntipaikka.");
+        return;
+    }
+
+    const paikkaData = valittuKojupaikka;
+
+    // Estetään jo varatun myyntipaikan varaaminen uudelleen.
+    if (
+        paikkaData.varaus &&
+        ["reserved", "paid"].includes(paikkaData.varaus.status)
+    ) {
+        alert("Tämä myyntipaikka on jo varattu.");
+        return;
+    }
+
+    const stallName = document.getElementById(
+        "varausMyyntipaikanNimi"
+    ).value.trim();
+
+    const sellerName = document.getElementById(
+        "varausMyyjanNimi"
+    ).value.trim();
+
+    const sellerEmail = document.getElementById(
+        "varausMyyjanSahkoposti"
+    ).value.trim();
+
+    const sellerPhone = document.getElementById(
+        "varausMyyjanPuhelin"
+    ).value.trim();
+
+    if (!stallName || !sellerName) {
+        alert("Täytä myyntipaikan nimi ja myyjän nimi.");
+        return;
+    }
+
+    if (!sellerEmail && !sellerPhone) {
+        alert("Anna vähintään sähköpostiosoite tai puhelinnumero.");
+        return;
+    }
+
+    if (
+        sellerEmail &&
+        !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(sellerEmail)
+    ) {
+        alert("Tarkista sähköpostiosoitteen muoto.");
+        return;
+    }
+
+    const button = this;
+    button.disabled = true;
+
+    try {
+
+        const result = await window.planStorage.createAdminReservation({
+            stallId: paikkaData.id,
+            stallNumber: paikkaData.number,
+            stallName: stallName,
+            sellerName: sellerName,
+            sellerEmail: sellerEmail,
+            sellerPhone: sellerPhone
+        });
+
+        if (!result || result.success !== true) {
+            throw new Error(
+                result?.error || "Varausta ei voitu tallentaa."
+            );
+        }
+
+        // Päivitetään varaus paikalliseen suunnitelmaan.
+        paikkaData.varaus = {
+            id: result.reservationId,
+            stall_id: paikkaData.id,
+            stall_number: paikkaData.number,
+            stall_name: stallName,
+            seller_name: sellerName,
+            seller_email: sellerEmail || null,
+            seller_phone: sellerPhone || null,
+            status: "reserved"
+        };
+
+        paivitaKojupaikanVaraustiedot(paikkaData);
+
+        // Piilotetaan lomake ja tyhjennetään kentät.
+        document.getElementById("uusiVarausLomake").style.display = "none";
+
+        document.getElementById("varausMyyntipaikanNimi").value = "";
+        document.getElementById("varausMyyjanNimi").value = "";
+        document.getElementById("varausMyyjanSahkoposti").value = "";
+        document.getElementById("varausMyyjanPuhelin").value = "";
+
+        document.getElementById("poistaKojunVarausButton").style.display = "block";
+
+        alert("Varaus tallennettiin onnistuneesti.");
+
+    } catch (error) {
+
+        console.error("Varauksen tallentaminen epäonnistui:", error);
+
+        alert(
+            error.message || "Varauksen tallentaminen epäonnistui."
+        );
+
+    } finally {
+
+        button.disabled = false;
+    }
+});
+
+
 // Poistetaan valitun kojupaikan varaus.
 document.getElementById("poistaKojunVarausButton")
-.addEventListener("click", function () {
+.addEventListener("click", async function () {
 
     if (!valittuKojupaikka) return;
 
@@ -674,31 +800,78 @@ document.getElementById("poistaKojunVarausButton")
 
     if (!paikkaData.varaus) return;
 
+    // Tarkistetaan varauksen yksilöllinen tunniste.
+    const reservationId = paikkaData.varaus.id;
+
+    if (!reservationId) {
+        alert(
+            "Varauksen tunnistetta ei löytynyt. " +
+            "Päivitä varaukset ja yritä uudelleen."
+        );
+        return;
+    }
+
     const vahvistus = confirm(
-        "Haluatko varmasti poistaa kojupaikan #" +
+        "Haluatko varmasti poistaa myyntipaikan #" +
         paikkaData.number +
         " varauksen?"
     );
 
     if (!vahvistus) return;
 
-    // Poistetaan varauksen tiedot.
-    paikkaData.varaus = null;
+    const poistoPainike = this;
 
-    // Palautetaan kojupaikka vapaaksi.
-    paikkaData.status = "available";
+    // Estetään usean poistopyynnön lähettäminen.
+    poistoPainike.disabled = true;
 
-    // Päivitetään kortti, kartan väri ja tallennus.
-    paivitaKojupaikanVaraustiedot(paikkaData);
+    try {
 
-    // Piilotetaan varauksen poistopainike.
-    this.style.display = "none";
+        // Poistetaan varaus ensin palvelimelta.
+        const result = await window.planStorage.deleteAdminReservation(
+            reservationId
+        );
 
-    console.log(
-        "Kojupaikan varaus poistettu:",
-        paikkaData.number
-    );
+        if (!result || !result.success) {
+            throw new Error("Palvelin ei vahvistanut varauksen poistamista.");
+        }
+
+        // Poistetaan varauksen tiedot paikallisesti.
+        paikkaData.varaus = null;
+
+        // Palautetaan myyntipaikka vapaaksi.
+        paikkaData.status = "available";
+
+        // Päivitetään kortti, kartan väri ja tallennus.
+        paivitaKojupaikanVaraustiedot(paikkaData);
+
+        // Piilotetaan varauksen poistopainike.
+        poistoPainike.style.display = "none";
+
+        console.log(
+            "Varaus poistettu palvelimelta:",
+            paikkaData.number
+        );
+
+        alert("Varaus poistettiin onnistuneesti.");
+
+    } catch (error) {
+
+        console.error(
+            "Varauksen poistaminen epäonnistui:",
+            error
+        );
+
+        alert(
+            "Varauksen poistaminen epäonnistui.\n\n" +
+            (error.message || "Yritä myöhemmin uudelleen.")
+        );
+
+    } finally {
+
+        poistoPainike.disabled = false;
+    }
 });
+
 
 // Kojupaikkojen lisäämistilan hallinta.
 const lisaaKojupaikkaButton = document.getElementById(

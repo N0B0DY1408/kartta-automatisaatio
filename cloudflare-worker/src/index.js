@@ -374,6 +374,7 @@ export default {
             // Tämä reitti on suojattu ylläpitäjän julkaisukoodilla.
             const result = await env.DB.prepare(`
                 SELECT
+                    id,
                     stall_id,
                     stall_number,
                     stall_name,
@@ -398,6 +399,302 @@ export default {
                         "Cache-Control": "no-store"
                     }
                 }
+            );
+        }
+
+
+        // Ylläpitäjän tekemä uusi varaus.
+        if (url.pathname === "/reservation/admin-create" && request.method === "POST") {
+
+            // Tarkistetaan ylläpitäjän julkaisukoodi.
+            const authorization = request.headers.get("Authorization");
+            const expected = `Bearer ${env.PUBLISH_CODE}`;
+
+            if (!env.PUBLISH_CODE || authorization !== expected) {
+                return Response.json(
+                    { error: "Käyttöoikeus evätty." },
+                    { status: 401, headers: corsHeaders }
+                );
+            }
+
+            // Luetaan varauksen tiedot.
+            let data;
+
+            try {
+                data = await request.json();
+            } catch {
+                return Response.json(
+                    { error: "Virheellinen pyyntö." },
+                    { status: 400, headers: corsHeaders }
+                );
+            }
+
+            const {
+                stallId,
+                stallNumber,
+                stallName,
+                sellerName,
+                sellerEmail,
+                sellerPhone
+            } = data;
+
+            // Siistitään yhteystiedot.
+            const email = typeof sellerEmail === "string"
+                ? sellerEmail.trim()
+                : "";
+
+            const phone = typeof sellerPhone === "string"
+                ? sellerPhone.trim()
+                : "";
+
+            // Tarkistetaan varauksen tiedot.
+            if (
+                typeof stallId !== "string" ||
+                !stallId.trim() ||
+                !Number.isInteger(stallNumber) ||
+                typeof stallName !== "string" ||
+                !stallName.trim() ||
+                stallName.trim().length > 100 ||
+                typeof sellerName !== "string" ||
+                !sellerName.trim() ||
+                (!email && !phone) ||
+                (
+                    email &&
+                    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+                ) ||
+                (
+                    sellerEmail !== undefined &&
+                    sellerEmail !== null &&
+                    typeof sellerEmail !== "string"
+                ) ||
+                (
+                    sellerPhone !== undefined &&
+                    sellerPhone !== null &&
+                    typeof sellerPhone !== "string"
+                )
+            ) {
+                return Response.json(
+                    { error: "Varauksen tiedot eivät ole kelvolliset." },
+                    { status: 400, headers: corsHeaders }
+                );
+            }
+
+            // Haetaan julkaistu suunnitelma.
+            const publishedPlan = await env.PLANS.get("active-plan.json");
+
+            if (!publishedPlan) {
+                return Response.json(
+                    { error: "Julkaistua suunnitelmaa ei löytynyt." },
+                    { status: 404, headers: corsHeaders }
+                );
+            }
+
+            let plan;
+
+            try {
+                plan = JSON.parse(publishedPlan);
+            } catch {
+                return Response.json(
+                    { error: "Julkaistun suunnitelman tietoja ei voitu lukea." },
+                    { status: 500, headers: corsHeaders }
+                );
+            }
+
+            if (!plan.id || !Array.isArray(plan.kojupaikat)) {
+                return Response.json(
+                    { error: "Julkaistun suunnitelman tiedot eivät kelpaa." },
+                    { status: 500, headers: corsHeaders }
+                );
+            }
+
+            // Tarkistetaan, että varaukset ovat käytössä.
+            const event = await env.DB.prepare(`
+                SELECT id
+                FROM events
+                WHERE plan_id = ? AND enabled = 1
+            `).bind(plan.id).first();
+
+            if (!event) {
+                return Response.json(
+                    { error: "Varausmahdollisuutta ei ole käytössä." },
+                    { status: 404, headers: corsHeaders }
+                );
+            }
+
+            // Tarkistetaan, että myyntipaikka kuuluu julkaistuun suunnitelmaan.
+            const stall = plan.kojupaikat.find(
+                paikka =>
+                    paikka.id === stallId &&
+                    paikka.number === stallNumber
+            );
+
+            if (!stall) {
+                return Response.json(
+                    { error: "Valittua myyntipaikkaa ei löytynyt." },
+                    { status: 400, headers: corsHeaders }
+                );
+            }
+
+            // Luodaan varaukselle yksilöllinen tunniste.
+            const reservationId = crypto.randomUUID();
+
+            try {
+                await env.DB.prepare(`
+                    INSERT INTO reservations (
+                        id,
+                        event_id,
+                        stall_id,
+                        stall_number,
+                        stall_name,
+                        seller_name,
+                        seller_email,
+                        seller_phone,
+                        status
+                    )
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'reserved')
+                `).bind(
+                    reservationId,
+                    event.id,
+                    stallId,
+                    stallNumber,
+                    stallName.trim(),
+                    sellerName.trim(),
+                    email || null,
+                    phone || null
+                ).run();
+
+            } catch (error) {
+                if (
+                    error.message &&
+                    (
+                        error.message.includes("unique_active_stall_reservation") ||
+                        error.message.includes("UNIQUE constraint failed: reservations.event_id, reservations.stall_id")
+                    )
+                ) {
+                    return Response.json(
+                        { error: "Tämä myyntipaikka on jo varattu." },
+                        { status: 409, headers: corsHeaders }
+                    );
+                }
+
+                throw error;
+            }
+
+            return Response.json(
+                {
+                    success: true,
+                    reservationId: reservationId,
+                    message: "Varaus tallennettiin onnistuneesti."
+                },
+                { headers: corsHeaders }
+            );
+        }
+
+
+        // Ylläpitäjän tekemä varauksen poistaminen.
+        if (url.pathname === "/reservation/admin-delete" && request.method === "POST") {
+
+            // Tarkistetaan ylläpitäjän julkaisukoodi.
+            const authorization = request.headers.get("Authorization");
+            const expected = `Bearer ${env.PUBLISH_CODE}`;
+
+            if (!env.PUBLISH_CODE || authorization !== expected) {
+                return Response.json(
+                    { error: "Käyttöoikeus evätty." },
+                    { status: 401, headers: corsHeaders }
+                );
+            }
+
+            // Luetaan poistettavan varauksen tunniste.
+            let data;
+
+            try {
+                data = await request.json();
+            } catch {
+                return Response.json(
+                    { error: "Virheellinen pyyntö." },
+                    { status: 400, headers: corsHeaders }
+                );
+            }
+
+            const { reservationId } = data;
+
+            if (
+                typeof reservationId !== "string" ||
+                !reservationId.trim()
+            ) {
+                return Response.json(
+                    { error: "Varauksen tunniste puuttuu." },
+                    { status: 400, headers: corsHeaders }
+                );
+            }
+
+            // Haetaan julkaistu suunnitelma.
+            const publishedPlan = await env.PLANS.get("active-plan.json");
+
+            if (!publishedPlan) {
+                return Response.json(
+                    { error: "Julkaistua suunnitelmaa ei löytynyt." },
+                    { status: 404, headers: corsHeaders }
+                );
+            }
+
+            let plan;
+
+            try {
+                plan = JSON.parse(publishedPlan);
+            } catch {
+                return Response.json(
+                    { error: "Julkaistun suunnitelman tietoja ei voitu lukea." },
+                    { status: 500, headers: corsHeaders }
+                );
+            }
+
+            if (!plan.id) {
+                return Response.json(
+                    { error: "Suunnitelman tunniste puuttuu." },
+                    { status: 400, headers: corsHeaders }
+                );
+            }
+
+            // Haetaan aktiivinen tapahtuma.
+            const event = await env.DB.prepare(`
+                SELECT id
+                FROM events
+                WHERE plan_id = ? AND enabled = 1
+            `).bind(plan.id).first();
+
+            if (!event) {
+                return Response.json(
+                    { error: "Aktiivista tapahtumaa ei löytynyt." },
+                    { status: 404, headers: corsHeaders }
+                );
+            }
+
+            // Poistetaan varaus vain aktiivisesta tapahtumasta.
+            const result = await env.DB.prepare(`
+                DELETE FROM reservations
+                WHERE id = ?
+                AND event_id = ?
+                AND status IN ('reserved', 'paid')
+            `).bind(
+                reservationId.trim(),
+                event.id
+            ).run();
+
+            if (!result.meta || result.meta.changes === 0) {
+                return Response.json(
+                    { error: "Varausta ei löytynyt tai se on jo poistettu." },
+                    { status: 404, headers: corsHeaders }
+                );
+            }
+
+            return Response.json(
+                {
+                    success: true,
+                    message: "Varaus poistettiin onnistuneesti."
+                },
+                { headers: corsHeaders }
             );
         }
 

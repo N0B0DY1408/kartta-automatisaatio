@@ -59,6 +59,20 @@ contextBridge.exposeInMainWorld("planStorage", {
         );
     },
 
+    createAdminReservation: function (reservationData) {
+        return ipcRenderer.invoke(
+            "create-admin-reservation",
+            reservationData
+        );
+    },
+
+    deleteAdminReservation: function (reservationId) {
+        return ipcRenderer.invoke(
+            "delete-admin-reservation",
+            reservationId
+        );
+    },
+
     exportPlan: function (planData) {
         return ipcRenderer.invoke("export-plan", planData);
     },

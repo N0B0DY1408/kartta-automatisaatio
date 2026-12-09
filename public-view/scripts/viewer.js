@@ -151,10 +151,13 @@ function createMap(plan, kojupaikat) {
 
     map = L.map(mapContainer).setView(center, plan.map.zoom);
 
-    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-        maxZoom: 19,
-        attribution: '&copy; OpenStreetMap'
-    }).addTo(map);
+    L.tileLayer(
+        'https://kartta-julkaisupalvelu.tuikkamatias.workers.dev/maptiles/satelliitti/{z}/{y}/{x}.png',
+        {
+            maxNativeZoom: 16,
+            maxZoom: 19,
+            attribution: '&copy; Maanmittauslaitos'
+        }).addTo(map);
 
     kojupaikat.forEach(function (paikka) {
 

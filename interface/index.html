@@ -260,6 +260,63 @@
                         >
 
 
+                        <hr>
+
+                        <div id="uusiVarausLomake" style="display: none;">
+
+                            <h3>Tee myyntipaikan varaus</h3>
+
+                            <label for="varausMyyntipaikanNimi">
+                                Myyntipaikan nimi
+                            </label>
+                            <input
+                                type="text"
+                                id="varausMyyntipaikanNimi"
+                                maxlength="100"
+                                placeholder="Esim. Käsityömyynti"
+                            >
+
+                            <label for="varausMyyjanNimi">
+                                Myyjän nimi
+                            </label>
+                            <input
+                                type="text"
+                                id="varausMyyjanNimi"
+                                placeholder="Myyjän koko nimi"
+                            >
+
+                            <label for="varausMyyjanSahkoposti">
+                                Sähköposti
+                            </label>
+                            <input
+                                type="email"
+                                id="varausMyyjanSahkoposti"
+                                placeholder="esimerkki@osoite.fi"
+                            >
+
+                            <label for="varausMyyjanPuhelin">
+                                Puhelinnumero
+                            </label>
+                            <input
+                                type="tel"
+                                id="varausMyyjanPuhelin"
+                                placeholder="Esim. 040 123 4567"
+                            >
+
+                            <p>
+                                Anna vähintään sähköpostiosoite tai puhelinnumero.
+                            </p>
+
+                            <button
+                                type="button"
+                                id="tallennaUusiVarausButton"
+                            >
+                                Tallenna varaus
+                            </button>
+
+                        </div>
+
+
                         <button
                             type="button"
                             id="poistaKojunVarausButton"

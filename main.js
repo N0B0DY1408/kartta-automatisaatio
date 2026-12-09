@@ -555,6 +555,128 @@ ipcMain.handle("get-published-reservations", async function (event, publishCode)
     }
 });
 
+
+// TALLENNETAAN UUSI VARAUS YLLÄPITÄJÄN TOIMESTA
+ipcMain.handle("create-admin-reservation", async function (event, reservationData) {
+
+    // Luetaan tallennettu julkaisukoodi.
+    const publishCode = await loadPublishCode();
+
+    if (!publishCode) {
+        throw new Error("Julkaisukoodia ei löydy.");
+    }
+
+    try {
+
+        const response = await fetch(
+            `${workerUrl}/reservation/admin-create`,
+            {
+                method: "POST",
+                headers: {
+                    "Authorization": `Bearer ${publishCode.trim()}`,
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify(reservationData),
+                signal: AbortSignal.timeout(30000)
+            }
+        );
+
+        let result;
+
+        try {
+            result = await response.json();
+        } catch {
+            throw new Error(
+                "Julkaisupalvelin palautti virheellisen vastauksen."
+            );
+        }
+
+        if (!response.ok) {
+            throw new Error(
+                result.error ||
+                `Varauksen tallentaminen epäonnistui. HTTP ${response.status}`
+            );
+        }
+
+        return result;
+
+    } catch (error) {
+
+        console.error(
+            "Ylläpitäjän tekemän varauksen tallentaminen epäonnistui:",
+            error
+        );
+
+        throw new Error(
+            error.message || "Varausta ei voitu tallentaa."
+        );
+    }
+});
+
+
+// POISTETAAN VARAUS YLLÄPITÄJÄN TOIMESTA
+ipcMain.handle("delete-admin-reservation", async function (event, reservationId) {
+
+    // Luetaan tallennettu julkaisukoodi.
+    const publishCode = await loadPublishCode();
+
+    if (!publishCode) {
+        throw new Error("Julkaisukoodia ei löydy.");
+    }
+
+    if (typeof reservationId !== "string" || !reservationId.trim()) {
+        throw new Error("Varauksen tunniste puuttuu.");
+    }
+
+    try {
+
+        const response = await fetch(
+            `${workerUrl}/reservation/admin-delete`,
+            {
+                method: "POST",
+                headers: {
+                    "Authorization": `Bearer ${publishCode.trim()}`,
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    reservationId: reservationId.trim()
+                }),
+                signal: AbortSignal.timeout(30000)
+            }
+        );
+
+        let result;
+
+        try {
+            result = await response.json();
+        } catch {
+            throw new Error(
+                "Julkaisupalvelin palautti virheellisen vastauksen."
+            );
+        }
+
+        if (!response.ok) {
+            throw new Error(
+                result.error ||
+                `Varauksen poistaminen epäonnistui. HTTP ${response.status}`
+            );
+        }
+
+        return result;
+
+    } catch (error) {
+
+        console.error(
+            "Varauksen poistaminen palvelimelta epäonnistui:",
+            error
+        );
+
+        throw new Error(
+            error.message || "Varausta ei voitu poistaa."
+        );
+    }
+});
+
 // AVATAAN OHJEIKKUNA
 ipcMain.handle("open-help", function () {
 
