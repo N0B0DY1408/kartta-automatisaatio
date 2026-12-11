@@ -81,8 +81,9 @@ map.pm.addControls({
     drawCircleMarker: false,
     drawPolyline: false,
     drawPolygon: false,
+    drawText: false,
 
-    drawRectangle: true,
+    drawRectangle: false,
 
     editMode: true,
     dragMode: true,

@@ -170,6 +170,7 @@
                     type="password"
                     id="julkaisuKoodiInput"
                     placeholder="Anna julkaisukoodi"
+                    maxlength="20"
                 >
 
                 <button id="avaaJulkaistuSuunnitelma">
@@ -237,6 +238,7 @@
                             min="0.5"
                             step="0.5"
                             value="3"
+                            maxlength="5"
                         >
 
                         <label for="muokkausKojuKorkeus">Korkeus (m)</label>
@@ -246,6 +248,7 @@
                             min="0.5"
                             step="0.5"
                             value="3"
+                            maxlength="5"
                         >
 
                         <label for="muokkausKojuRotaatiokulma">
@@ -257,6 +260,7 @@
                             id="muokkausKojuRotaatiokulma"
                             step="5"
                             value="0"
+                            maxlength="5"
                         >
 
 
@@ -274,6 +278,7 @@
                                 id="varausMyyntipaikanNimi"
                                 maxlength="100"
                                 placeholder="Esim. Käsityömyynti"
+                                maxlength="100"
                             >
 
                             <label for="varausMyyjanNimi">
@@ -283,6 +288,7 @@
                                 type="text"
                                 id="varausMyyjanNimi"
                                 placeholder="Myyjän koko nimi"
+                                maxlength="100"
                             >
 
                             <label for="varausMyyjanSahkoposti">
@@ -292,6 +298,7 @@
                                 type="email"
                                 id="varausMyyjanSahkoposti"
                                 placeholder="esimerkki@osoite.fi"
+                                maxlength="100"
                             >
 
                             <label for="varausMyyjanPuhelin">
@@ -301,6 +308,7 @@
                                 type="tel"
                                 id="varausMyyjanPuhelin"
                                 placeholder="Esim. 040 123 4567"
+                                maxlength="20"
                             >
 
                             <p>
@@ -377,6 +385,7 @@
                 id="savePlanNameInput"
                 placeholder="Esim. Kesämarkkinat"
                 required
+                maxlength="100"
             >
 
             <div class="dialog-buttons">
@@ -412,6 +421,7 @@
                 id="reservationCodeInput"
                 placeholder="Valitse varauskoodi"
                 autocomplete="new-password"
+                maxlength="20"
             >
 
             <label for="reservationCodeConfirmInput">
@@ -423,6 +433,7 @@
                 id="reservationCodeConfirmInput"
                 placeholder="Kirjoita varauskoodi uudelleen"
                 autocomplete="new-password"
+                maxlength="20"
             >
 
             <div class="dialog-buttons">
@@ -451,6 +462,7 @@
                 placeholder="Syötä julkaisukoodi"
                 required
                 autocomplete="off"
+                maxlength="20"
             >
 
             <div class="dialog-buttons">
