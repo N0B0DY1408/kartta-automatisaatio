@@ -14,3 +14,4 @@ Ainoat oikeasti kehitys kohdat olivat nuo teksti inputtien charachter limitit ku
 Tein vielä julkisille sivuille lighthouse testit, ja niissäkin ei paljoa paranneltavaa löytynyt sillä scoret olivat kaikissa kohtaa yli 90.
 lighthouse testit tehty pe 11.12
 
+pe 11.12 charachter limitit on nyt lisätty ja testattu toimivaksi eli enään ei tule liian isoja teksti kenttiä ja jos tulee tekstiä kuitenkin paljon näyttää se siistimmältä.
