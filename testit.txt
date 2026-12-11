@@ -1,0 +1,16 @@
+Testissä ollut kartta ohjelma markkinoille.
+
+Manuaalinen testi tehty ke 9.12
+
+Ohjelman tehnyt Matias Tuikka
+Testannut Daniel Försti
+
+Aloitimme käymällä läpi ohjelman perus asiat ja annoin sen jälkeen Danielille vapaat kädet kokeila mitä haluaakaan myyntipaikoista ja parkkipaikoista alueisiin kaikki tuli kokeiltua.
+Daniel kommentoi että ohjelma oli selkeä ja helppokäyttöinen. Ohjeitakin tosiaan löytyy kun käyttää ohjelmaa eli jos on jotain epäselvää saa siitäkin apua.
+Myyntipaikkojen lisäys ja muokkaus oli helppoa, parkkipaikoilla sama homma ja kaikista helpoin luultavasti oli alueiden luonti,
+uutta suunnitelmaa tehdessä tuli kyllä heti huomattua että inputeille piti pistää charachter limitit eli limitoida kuinka paljon voi oikeasti kirjoittaa.
+Ainoat oikeasti kehitys kohdat olivat nuo teksti inputtien charachter limitit kun Danielin kanssa tuli ihan puhuttua että kaikki on niin selkeää, helppokäyttöistä ja vikoja ei oikeastaan ole että se charachter limit oli ainoa lisä mitä piti lisätä
+
+Tein vielä julkisille sivuille lighthouse testit, ja niissäkin ei paljoa paranneltavaa löytynyt sillä scoret olivat kaikissa kohtaa yli 90.
+lighthouse testit tehty pe 11.12
+
